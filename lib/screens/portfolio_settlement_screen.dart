@@ -62,7 +62,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
 
   /// 배당 추정 — 고른 기간만 받는다. 수익률과 따로 논다.
   final Map<PeriodKey, DividendEstimate> _dividends = {};
-  final Set<PeriodKey> _dividendBusy = {};
+  final Map<PeriodKey, Future<void>> _dividendBusy = {};
 
   /// 차트 가로 스크롤. 멈춘 자리를 읽어 그 구간만 계산한다.
   final ScrollController _chartScroll = ScrollController();
@@ -664,15 +664,15 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     final key = _selected;
     final have = _dividends[key];
     if (have == null &&
-        !_dividendBusy.contains(key) &&
+        !_dividendBusy.containsKey(key) &&
         !SettlementService.isFuture(_period, key)) {
-      _dividendBusy.add(key);
       final period = _period;
       final range = SettlementService.periodRange(period, key);
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final end = range.end.isBefore(today) ? range.end : today;
-      DividendService.estimate(pf, range.start, end).then((e) {
+      _dividendBusy[key] =
+          DividendService.estimate(pf, range.start, end).then((e) {
         if (!mounted || period != _period) return;
         setState(() {
           _dividends[key] = e;
@@ -822,11 +822,20 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
 
 
   // ── 공유 ──
+  /// 배당을 받는 중이면 기다렸다가 그림을 만든다 — 화면에 곧 뜰 줄이
+  /// 그림에만 빠지지 않게. 망이 느리면 배당 없이 만든다.
+  Future<void> _waitDividend() async {
+    await _dividendBusy[_selected]
+        ?.timeout(const Duration(seconds: 8), onTimeout: () {});
+  }
+
   Future<void> _saveImage() async {
     if (_saving) return;
     final l10n = context.l10n;
     setState(() => _saving = true);
     try {
+      await _waitDividend();
+      if (!mounted) return;
       final bytes = await captureWidget(context, _buildCapture());
       if (bytes == null) {
         // 그림을 못 만들었다. **말없이 끝내지 않는다** — 시트는 닫혔는데
@@ -865,6 +874,8 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     final l10n = context.l10n;
     setState(() => _sharing = true);
     try {
+      await _waitDividend();
+      if (!mounted) return;
       final bytes = await captureWidget(context, _buildCapture());
       if (bytes == null) {
         // 그림을 못 만들었다. **말없이 끝내지 않는다** — 시트는 닫혔는데
@@ -938,6 +949,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
           ? ''
           : fmtMoney(
               SettlementService.excludedValue(pf, excluded), pf.currency),
+      dividend: _dividends[_selected],
       isKo: _isKo,
       positiveColor: context.read<PnlColorNotifier>().positiveColor,
       negativeColor: context.read<PnlColorNotifier>().negativeColor,

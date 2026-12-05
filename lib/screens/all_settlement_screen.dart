@@ -125,7 +125,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
   /// 통화·기간 단위·포트 목록이 바뀌면 [_resetDividends]로 비운다. 그 전에
   /// 떠난 요청은 세대 번호가 달라 결과를 버린다.
   final Map<PeriodKey, DividendEstimate> _dividends = {};
-  final Set<PeriodKey> _dividendBusy = {};
+  final Map<PeriodKey, Future<void>> _dividendBusy = {};
   int _dividendGen = 0;
 
   void _resetDividends() {
@@ -482,7 +482,6 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      _buildExcluded(context),
                       if (widget.portfolios
                           .any(SettlementService.hasOneDayOfHistory))
                         const Padding(
@@ -699,38 +698,6 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
 
   // ── 차트 카드 (기간 선택 컨트롤) ──
 
-  /// 결산에서 빠진 종목 — **화면과 캡처가 같은 식을 쓴다.**
-  ({List<PortfolioItem> items, double value}) _excludedAll() {
-    final excluded = <PortfolioItem>[];
-    double value = 0;
-    for (final pf in widget.portfolios) {
-      final e = SettlementService.excludedItems(pf, _period, _selected);
-      if (e.isEmpty) continue;
-      excluded.addAll(e);
-      // 포트 통화가 섞일 수 있으므로 합계 통화로 모은다 — 위 합산과 같은 비율
-      final v = SettlementService.excludedValue(pf, e);
-      value += v * SettlementService.combineFx(pf, widget.portfolios, _cur);
-    }
-    return (items: excluded, value: value);
-  }
-
-  /// 결산에서 빠진 종목을 밝힌다 — 전 포트를 합쳐서 센다.
-  Widget _buildExcluded(BuildContext context) {
-    final x = _excludedAll();
-    final excluded = x.items;
-    final value = x.value;
-    if (excluded.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: ExcludedBanner(
-        items: excluded,
-        amountText: fmtMoney(value, _cur),
-        onFix: () => showExcludedSheet(context, items: excluded),
-      ),
-    );
-  }
-
   Widget _buildChartCard(BuildContext context, dynamic l10n) {
     final r = _current;
     final range = SettlementService.periodRange(_period, _selected);
@@ -846,16 +813,15 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     final key = _selected;
     final have = _dividends[key];
     if (have == null &&
-        !_dividendBusy.contains(key) &&
+        !_dividendBusy.containsKey(key) &&
         widget.portfolios.isNotEmpty &&
         !SettlementService.isFuture(_period, key)) {
-      _dividendBusy.add(key);
       final gen = _dividendGen;
       final range = SettlementService.periodRange(_period, key);
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       final end = range.end.isBefore(today) ? range.end : today;
-      DividendService.estimateCombined(
+      _dividendBusy[key] = DividendService.estimateCombined(
               widget.portfolios, _cur, range.start, end)
           .then((e) {
         if (!mounted || gen != _dividendGen) return;
@@ -1051,11 +1017,20 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
       fmtRange(a, b, dateLang(context), withYear: true);
 
   // ── 이미지 저장 · 공유 ──
+  /// 배당을 받는 중이면 기다렸다가 그림을 만든다 — 화면에 곧 뜰 줄이
+  /// 그림에만 빠지지 않게. 망이 느리면 배당 없이 만든다.
+  Future<void> _waitDividend() async {
+    await _dividendBusy[_selected]
+        ?.timeout(const Duration(seconds: 8), onTimeout: () {});
+  }
+
   Future<void> _saveImage() async {
     if (_saving) return;
     final l10n = context.l10n;
     setState(() => _saving = true);
     try {
+      await _waitDividend();
+      if (!mounted) return;
       final bytes = await captureWidget(context, _buildCapture());
       if (bytes == null) {
         // 그림을 못 만들었다. **말없이 끝내지 않는다** — 시트는 닫혔는데
@@ -1095,6 +1070,8 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     final l10n = context.l10n;
     setState(() => _sharing = true);
     try {
+      await _waitDividend();
+      if (!mounted) return;
       final bytes = await captureWidget(context, _buildCapture());
       if (bytes == null) {
         // 그림을 못 만들었다. **말없이 끝내지 않는다** — 시트는 닫혔는데
@@ -1153,9 +1130,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
       showYearBoundary: _period != SettlementPeriod.yearly,
       chartRangeLabel: _chartRangeLabel(range),
       rowsTitle: _isKo ? '포트별 기여' : 'Contribution by portfolio',
-      // 결산에서 빠진 종목은 **그림에도** 밝힌다.
-      excludedItems: _excludedAll().items,
-      excludedAmount: fmtMoney(_excludedAll().value, _cur),
+      dividend: _dividends[_selected],
       isKo: _isKo,
       positiveColor: context.read<PnlColorNotifier>().positiveColor,
       negativeColor: context.read<PnlColorNotifier>().negativeColor,

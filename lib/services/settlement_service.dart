@@ -381,6 +381,9 @@ class SettlementService {
   ///
   /// 문제는 이게 조용히 일어난다는 것이다. 결산 숫자가 일부 종목을 뺀
   /// 값인데 사용자는 그 사실을 모른다. 화면에서 알려주려고 뽑아 둔다.
+  ///
+  /// **앱에 추가하기 전에 끝난 기간은 세지 않는다.** 11월에 산 종목이 그
+  /// 앞의 모든 달에서 「기록이 없다」고 떴다 — 그때는 없던 종목이다.
   static List<PortfolioItem> excludedItems(
       Portfolio pf, SettlementPeriod period, PeriodKey key) {
     final range = periodRange(period, key);
@@ -390,8 +393,16 @@ class SettlementService {
 
     return pf.items
         .where((i) =>
-            !i.isCash && i.shares > 0 && holdingsAt(i, effectiveEnd) <= 0)
+            !i.isCash &&
+            i.shares > 0 &&
+            !_addedAfter(i, effectiveEnd) &&
+            holdingsAt(i, effectiveEnd) <= 0)
         .toList();
+  }
+
+  static bool _addedAfter(PortfolioItem i, DateTime end) {
+    final added = DateTime.tryParse(i.createdAt);
+    return added != null && endExclusive(end).compareTo(added) <= 0;
   }
 
   /// 제외된 종목의 현재 평가액 합계 (포트 기준통화).

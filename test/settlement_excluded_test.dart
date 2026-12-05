@@ -12,6 +12,7 @@ void main() {
     double shares = 100,
     double price = 10000,
     List<StockTransaction> txs = const [],
+    String createdAt = '2020-01-01',
   }) =>
       PortfolioItem(
         id: id,
@@ -20,6 +21,7 @@ void main() {
         market: 'KR',
         shares: shares,
         currentPrice: price,
+        createdAt: createdAt,
         transactions: [...txs],
       );
 
@@ -74,6 +76,20 @@ void main() {
       final excluded = SettlementService.excludedItems(
           pf([item]), SettlementPeriod.monthly, lastMonth);
       expect(excluded.map((i) => i.id), ['a']);
+    });
+
+    test('앱에 추가하기 전에 끝난 기간은 세지 않는다 — 그때는 없던 종목이다', () {
+      String key(DateTime d) => d.toIso8601String().substring(0, 10);
+      final range = SettlementService.periodRange(
+          SettlementPeriod.monthly, lastMonth);
+      final after = DateTime(range.end.year, range.end.month, range.end.day + 1);
+      List<PortfolioItem> run(DateTime added) => SettlementService.excludedItems(
+          pf([stock(id: 'a', createdAt: key(added), txs: [buy(now, 100, 9000)])]),
+          SettlementPeriod.monthly,
+          lastMonth);
+      expect(run(after), isEmpty);
+      // 기간 마지막 날에 추가했으면 그 기간은 알린다
+      expect(run(range.end), hasLength(1));
     });
 
     test('현금은 제외 대상이 아니다', () {

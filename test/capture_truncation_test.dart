@@ -88,12 +88,11 @@ void _excludedBannerReachesCapture() {
     expect(card, contains('ExcludedBanner('),
         reason: '캡처 판이 결산 제외 띠를 안 그린다 — 일부만 센 값인 줄 모르고 본다');
 
-    for (final f in [
-      'lib/screens/all_settlement_screen.dart',
-      'lib/screens/portfolio_settlement_screen.dart',
-    ]) {
-      expect(File(f).readAsStringSync(), contains('excludedItems:'),
-          reason: '${f.split('/').last} 가 제외 종목을 캡처로 안 넘긴다');
-    }
+    // 전체 결산은 화면에도 그림에도 띠가 없다 (2026-12-05 사용자 결정) —
+    // 고칠 곳이 포트 안이라 포트 결산에서만 알린다.
+    expect(
+        File('lib/screens/portfolio_settlement_screen.dart').readAsStringSync(),
+        contains('excludedItems:'),
+        reason: '포트 결산이 제외 종목을 캡처로 안 넘긴다');
   });
 }

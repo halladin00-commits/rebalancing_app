@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'settlement_header.dart';
 
+import '../services/dividend_service.dart';
 import '../main.dart';
 import '../models/portfolio.dart';
 import '../theme/design_system.dart';
@@ -10,6 +11,7 @@ import 'settlement_chart.dart';
 
 import '../services/settlement_service.dart';
 import 'app_logo.dart';
+import 'dividend_card.dart';
 import 'excluded_banner.dart';
 import 'list_card.dart';
 import 'contribution_row.dart';
@@ -122,6 +124,9 @@ class SettlementCaptureCard extends StatelessWidget {
   /// 빠진 종목의 평가액 합계 (서식 입힌 문자열).
   final String excludedAmount;
 
+  /// 배당 추정. 없거나 비었으면 안 그린다. 화면의 접힌 카드와 같은 한 줄이다.
+  final DividendEstimate? dividend;
+
   /// 기여 줄 **전부.** 자르지 말고 넘긴다 — 넘치면 이 카드가
   /// [fitCaptureRows]로 고르고, 뺀 줄의 수와 합계를 마지막에 적는다.
   final List<CaptureRow> rows;
@@ -171,6 +176,7 @@ class SettlementCaptureCard extends StatelessWidget {
     this.rowsNote,
     this.excludedItems = const [],
     this.excludedAmount = '',
+    this.dividend,
     this.bars = const [],
     this.selectedBar,
     this.showYearBoundary = false,
@@ -276,6 +282,19 @@ class SettlementCaptureCard extends StatelessWidget {
             if (excludedItems.isNotEmpty) ...[
               // 누르는 링크는 뺀다 — 그림에서는 못 누른다
               ExcludedBanner(items: excludedItems, amountText: excludedAmount),
+              const SizedBox(height: 14),
+            ],
+
+            // ── 배당 (화면의 접힌 카드와 같은 줄) ──
+            if (dividend != null && !dividend!.isEmpty) ...[
+              Container(
+                decoration: BoxDecoration(
+                  color: context.cardBg,
+                  borderRadius: BorderRadius.circular(DS.cardRadius),
+                  border: Border.all(color: context.cardBorder),
+                ),
+                child: DividendSummary(estimate: dividend!),
+              ),
               const SizedBox(height: 14),
             ],
 

@@ -34,12 +34,12 @@ void main() {
     await t.pumpWidget(host(const DividendCard(
         estimate: DividendEstimate(
             total: 0, lines: [], failed: 0, currency: 'KRW'))));
-    expect(find.text('배당 (추정)'), findsNothing);
+    expect(find.text('배당 · 세전 추정'), findsNothing);
     await t.pumpWidget(host(const DividendCard(estimate: null)));
-    expect(find.text('배당 (추정)'), findsNothing);
+    expect(find.text('배당 · 세전 추정'), findsNothing);
   });
 
-  testWidgets('합계 · 한 건씩 · 세전 표시', (t) async {
+  testWidgets('처음엔 총액 한 줄, 누르면 한 건씩 펼쳐진다', (t) async {
     await t.pumpWidget(host(DividendCard(
         estimate: DividendEstimate(
             total: 6800 + 3500,
@@ -49,25 +49,29 @@ void main() {
             ],
             failed: 0,
             currency: 'KRW'))));
-    expect(find.text('배당 (추정)'), findsOneWidget);
-    expect(find.text('세전 · 수익률 미포함'), findsOneWidget);
+    expect(find.text('배당 · 세전 추정'), findsOneWidget);
     expect(find.text('+₩10,300'), findsOneWidget);
+    expect(find.text('KODEX 200'), findsNothing);
+    await t.tap(find.text('배당 · 세전 추정'));
+    await t.pumpAndSettle();
+    expect(find.text('수익률 미포함 · 계산 방식'), findsOneWidget);
     expect(find.text('10.29 · ₩136 × 50주'), findsOneWidget);
     // 미국 1주당은 센트 아래도 보인다
     expect(find.text('10.23 · \$0.25 × 10주'), findsOneWidget);
+    await t.tap(find.text('배당 · 세전 추정'));
+    await t.pumpAndSettle();
+    expect(find.text('KODEX 200'), findsNothing);
   });
 
-  testWidgets('다섯 건이 넘으면 접고, 더 보기로 편다', (t) async {
-    await t.pumpWidget(host(DividendCard(
+  testWidgets('공유 그림용 한 줄에는 화살표가 없다', (t) async {
+    await t.pumpWidget(host(DividendSummary(
         estimate: DividendEstimate(
-            total: 6,
-            lines: [for (var i = 1; i <= 6; i++) line('E$i', 'KR', 1, 1, 1, i)],
+            total: 100,
+            lines: [line('A', 'KR', 1, 100, 100)],
             failed: 0,
             currency: 'KRW'))));
-    expect(find.text('E5'), findsNothing);
-    await t.tap(find.text('2건 더 보기'));
-    await t.pump();
-    expect(find.text('E6'), findsOneWidget);
+    expect(find.text('+₩100'), findsOneWidget);
+    expect(find.byType(Icon), findsNothing);
   });
 
   testWidgets('영어 · 받지 못한 종목 알림 · 물음표 설명', (t) async {
@@ -79,11 +83,14 @@ void main() {
                 failed: 1,
                 currency: 'USD')),
         lang: 'en'));
-    expect(find.text('Dividends (estimate)'), findsOneWidget);
+    expect(find.text('Dividends · pre-tax est.'), findsOneWidget);
     expect(find.text('+\$4.67'), findsOneWidget);
-    expect(find.text('Oct 29 · \$0.267 × 17.5 shares'), findsOneWidget);
+    // 빠진 종목은 접혀 있어도 알린다
     expect(find.text('1 holding left out — no dividend data'), findsOneWidget);
-    await t.tap(find.byTooltip('About the dividend estimate'));
+    await t.tap(find.text('Dividends · pre-tax est.'));
+    await t.pumpAndSettle();
+    expect(find.text('Oct 29 · \$0.267 × 17.5 shares'), findsOneWidget);
+    await t.tap(find.text('Not in return · How it works'));
     await t.pumpAndSettle();
     expect(find.text('About the dividend estimate'), findsWidgets);
     expect(find.textContaining('Before tax.'), findsOneWidget);
@@ -101,6 +108,8 @@ void main() {
               (id: '2', name: 'ISA', amount: 200),
               (id: '1', name: '연금저축', amount: 100),
             ]))));
+    await t.tap(find.text('배당 · 세전 추정'));
+    await t.pumpAndSettle();
     expect(find.text('ISA'), findsOneWidget);
     expect(find.text('연금저축'), findsOneWidget);
     expect(find.text('₩200'), findsOneWidget);
