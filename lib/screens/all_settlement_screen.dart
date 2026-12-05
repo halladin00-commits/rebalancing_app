@@ -126,6 +126,9 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
   /// 떠난 요청은 세대 번호가 달라 결과를 버린다.
   final Map<PeriodKey, DividendEstimate> _dividends = {};
   final Map<PeriodKey, Future<void>> _dividendBusy = {};
+
+  /// 배당 카드를 펼쳤나. 펼친 채 내보내면 그림에도 세부가 들어간다.
+  bool _dividendOpen = false;
   int _dividendGen = 0;
 
   void _resetDividends() {
@@ -831,7 +834,12 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
         });
       });
     }
-    return DividendCard(estimate: have, byPortfolio: true);
+    return DividendCard(
+      estimate: have,
+      byPortfolio: true,
+      expanded: _dividendOpen,
+      onToggle: () => setState(() => _dividendOpen = !_dividendOpen),
+    );
   }
 
   Widget _buildContributions(BuildContext context) {
@@ -1131,6 +1139,8 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
       chartRangeLabel: _chartRangeLabel(range),
       rowsTitle: _isKo ? '포트별 기여' : 'Contribution by portfolio',
       dividend: _dividends[_selected],
+      dividendDetails: _dividendOpen,
+      dividendByPortfolio: true,
       isKo: _isKo,
       positiveColor: context.read<PnlColorNotifier>().positiveColor,
       negativeColor: context.read<PnlColorNotifier>().negativeColor,

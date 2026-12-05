@@ -1582,10 +1582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dividendTitle => 'Dividends · pre-tax est.';
-
-  @override
-  String get dividendNote => 'Not in return · How it works';
+  String get dividendTitle => 'Dividends (est.)';
 
   @override
   String dividendLine(String date, String perShare, String shares) {
@@ -1608,5 +1605,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dividendInfoBody =>
-      'Shares you held before each ex-dividend date, times the dividend per share.\n\n· Before tax. What reaches your account is less, and tax-advantaged accounts are taxed differently.\n· Counted by ex-dividend date. The payment usually arrives weeks later and can fall in the next period.\n· Dividend records come from public data and can be missing or late.\n\nThis amount is not part of the return and gain shown above.';
+      'Shares you held before each ex-dividend date, times the dividend per share.\n\n· Before tax. What reaches your account is less, and tax-advantaged accounts are taxed differently.\n· Counted by ex-dividend date. The payment usually arrives weeks later and can fall in the next period.\n· Dividend records come from public data and can be missing or late.\n· ETF distributions are counted as dividends.\n\nThis amount is not part of the return and gain shown above.';
+
+  @override
+  String get a11yDividendInfo => 'About the dividend estimate';
 }

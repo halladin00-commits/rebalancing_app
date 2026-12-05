@@ -1520,10 +1520,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get dividendTitle => '배당 · 세전 추정';
-
-  @override
-  String get dividendNote => '수익률 미포함 · 계산 방식';
+  String get dividendTitle => '배당(추정)';
 
   @override
   String dividendLine(String date, String perShare, String shares) {
@@ -1540,5 +1537,8 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dividendInfoBody =>
-      '배당락일 전날까지 갖고 있던 수량에 1주당 배당금을 곱해 어림한 값입니다.\n\n· 세금을 떼기 전 금액입니다. 실제 입금액은 이보다 적고, ISA·연금 계좌는 세금 처리가 다릅니다.\n· 배당락일로 기간을 나눕니다. 실제 입금은 보통 몇 주 뒤라 다음 기간에 들어올 수 있습니다.\n· 배당 기록은 외부 공개 데이터라 빠지거나 늦을 수 있습니다.\n\n이 금액은 위의 수익률과 손익에 들어 있지 않습니다.';
+      '배당락일 전날까지 갖고 있던 수량에 1주당 배당금을 곱해 어림한 값입니다.\n\n· 세금을 떼기 전 금액입니다. 실제 입금액은 이보다 적고, ISA·연금 계좌는 세금 처리가 다릅니다.\n· 배당락일로 기간을 나눕니다. 실제 입금은 보통 몇 주 뒤라 다음 기간에 들어올 수 있습니다.\n· 배당 기록은 외부 공개 데이터라 빠지거나 늦을 수 있습니다.\n· ETF 분배금도 배당으로 셉니다.\n\n이 금액은 위의 수익률과 손익에 들어 있지 않습니다.';
+
+  @override
+  String get a11yDividendInfo => '배당 추정 설명';
 }

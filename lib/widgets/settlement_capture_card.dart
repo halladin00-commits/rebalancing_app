@@ -127,6 +127,10 @@ class SettlementCaptureCard extends StatelessWidget {
   /// 배당 추정. 없거나 비었으면 안 그린다. 화면의 접힌 카드와 같은 한 줄이다.
   final DividendEstimate? dividend;
 
+  /// 화면에서 배당 카드를 펼쳐 둔 채 내보냈으면 세부도 싣는다.
+  final bool dividendDetails;
+  final bool dividendByPortfolio;
+
   /// 기여 줄 **전부.** 자르지 말고 넘긴다 — 넘치면 이 카드가
   /// [fitCaptureRows]로 고르고, 뺀 줄의 수와 합계를 마지막에 적는다.
   final List<CaptureRow> rows;
@@ -177,6 +181,8 @@ class SettlementCaptureCard extends StatelessWidget {
     this.excludedItems = const [],
     this.excludedAmount = '',
     this.dividend,
+    this.dividendDetails = false,
+    this.dividendByPortfolio = false,
     this.bars = const [],
     this.selectedBar,
     this.showYearBoundary = false,
@@ -293,7 +299,18 @@ class SettlementCaptureCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(DS.cardRadius),
                   border: Border.all(color: context.cardBorder),
                 ),
-                child: DividendSummary(estimate: dividend!),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DividendSummary(estimate: dividend!),
+                      if (dividendDetails) ...[
+                        Divider(height: 1, color: context.dividerColor),
+                        DividendRows(
+                            estimate: dividend!,
+                            byPortfolio: dividendByPortfolio,
+                            maxRows: 6),
+                      ],
+                    ]),
               ),
               const SizedBox(height: 14),
             ],

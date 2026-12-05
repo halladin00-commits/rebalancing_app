@@ -64,6 +64,9 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
   final Map<PeriodKey, DividendEstimate> _dividends = {};
   final Map<PeriodKey, Future<void>> _dividendBusy = {};
 
+  /// 배당 카드를 펼쳤나. 펼친 채 내보내면 그림에도 세부가 들어간다.
+  bool _dividendOpen = false;
+
   /// 차트 가로 스크롤. 멈춘 자리를 읽어 그 구간만 계산한다.
   final ScrollController _chartScroll = ScrollController();
 
@@ -680,7 +683,11 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
         });
       });
     }
-    return DividendCard(estimate: have);
+    return DividendCard(
+      estimate: have,
+      expanded: _dividendOpen,
+      onToggle: () => setState(() => _dividendOpen = !_dividendOpen),
+    );
   }
 
   // ── 종목별 기여 ──
@@ -950,6 +957,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
           : fmtMoney(
               SettlementService.excludedValue(pf, excluded), pf.currency),
       dividend: _dividends[_selected],
+      dividendDetails: _dividendOpen,
       isKo: _isKo,
       positiveColor: context.read<PnlColorNotifier>().positiveColor,
       negativeColor: context.read<PnlColorNotifier>().negativeColor,
