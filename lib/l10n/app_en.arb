@@ -1181,8 +1181,7 @@
       }
     }
   },
-  "whatsNewDividendTitle": "New · Returns now shows dividends",
-  "whatsNewDividendBody": "If your holdings paid dividends, you'll see how much for each period.",
   "whatsNewDismiss": "Dismiss",
-  "whatsNewOpen": "Take a look"
+  "whatsNewLabel": "New",
+  "whatsNewDividend": "See dividends in Returns"
 }

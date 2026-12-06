@@ -13,13 +13,18 @@ import '../theme/design_system.dart';
 /// 그 화면을 열어 보기 전에는 모른다. 그렇다고 업데이트마다 창을 띄우면
 /// 앱을 연 목적(잔고 확인)을 막는다. 그래서:
 ///
-/// - 창이 아니라 자산 화면 위의 **카드**다. 앱 쓰는 것을 막지 않는다.
-/// - 「닫기」든 「보러 가기」든 한 번 누르면 다시 안 나온다.
+/// - 창이 아니라 자산 화면 위의 **한 줄 띠**다. 앱 쓰는 것을 막지 않는다.
+///   띠를 누르면 그 기능으로 가고, ✕를 누르면 닫힌다. 어느 쪽이든 한 번이면
+///   다시 안 나온다. (처음엔 설명 문장과 버튼 둘을 둔 카드였는데, 폰에서
+///   본문이 넘쳐 끝 글자가 혼자 남고 자리만 크게 차지했다 — 사용자 지적.)
 /// - **새로 깐 기기에는 안 띄운다.** 처음 쓰는 사람에게는 전부 새 기능이다.
 /// - 버그만 고친 업데이트에서는 [current]를 그대로 둔다 — 그러면 안 뜬다.
 class WhatsNew {
-  /// 지금 알리는 것. **새 기능을 알릴 때만** 바꾸고, 카드 문구도 같이 바꾼다.
-  static const current = 'dividends_2026_12';
+  /// 지금 알리는 것. **새 기능을 알릴 때만** 바꾸고, 띠 문구도 같이 바꾼다.
+  ///
+  /// `b`: 처음 만든 카드를 검토판에서 이미 본 폰에도 고친 띠가 다시 뜨게.
+  /// 스토어 사용자는 어느 쪽도 본 적이 없으니 상관없다.
+  static const current = 'dividends_2026_12b';
 
   static const _seenKey = 'whats_new_seen_v1';
 
@@ -50,10 +55,10 @@ class WhatsNew {
       PeriodKey(now.month == 1 ? now.year - 1 : now.year, 0);
 }
 
-/// 첫 화면의 「새 기능」 카드. 알릴 것이 없으면 [fallback]을 그린다.
+/// 첫 화면의 「새 기능」 띠. 알릴 것이 없으면 [fallback]을 그린다.
 ///
-/// 백업 알림과 **한 번에 하나만** 보인다. 둘이 겹치면 맨 위가 카드 두 장으로
-/// 무거워진다. 새 기능 카드는 한 번 누르면 끝이라 먼저 보이고, 그다음부터는
+/// 백업 알림과 **한 번에 하나만** 보인다. 둘이 겹치면 맨 위가 두 장으로
+/// 무거워진다. 새 기능 띠는 한 번 누르면 끝이라 먼저 보이고, 그다음부터는
 /// 백업 알림이 평소대로 나온다.
 class WhatsNewCard extends StatefulWidget {
   final VoidCallback onOpen;
@@ -92,61 +97,61 @@ class _WhatsNewCardState extends State<WhatsNewCard> {
     final fg = context.brand;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
-        decoration: BoxDecoration(
-          color: context.brandTint,
-          borderRadius: BorderRadius.circular(DS.listCardRadius),
+      child: Material(
+        color: context.brandTint,
+        borderRadius: BorderRadius.circular(DS.listCardRadius),
+        clipBehavior: Clip.antiAlias,
+        // 띠 전체가 「보러 가기」다. 설명 문장을 두지 않는다 — 한 줄을
+        // 넘기면 끝 글자 하나가 다음 줄에 혼자 남는다(폰 글자 크기가 크면).
+        child: InkWell(
+          onTap: () => _close(open: true),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 2, 4),
+              child: Row(children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: fg,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(l10n.whatsNewLabel,
+                      style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
+                ),
+                const SizedBox(width: 10),
+                // 좁은 폰 · 큰 글자에서는 줄을 넘기거나 「…」로 자르지 않고
+                // 글자를 조금 줄인다. 보통 폰(360dp 이상)에서는 그대로다.
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(l10n.whatsNewDividend,
+                          maxLines: 1,
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              color: context.onTintTitle)),
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: fg),
+                IconButton(
+                  tooltip: l10n.whatsNewDismiss,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _close(open: false),
+                  icon: Icon(Icons.close, size: 18, color: context.onTintBody),
+                ),
+              ]),
+            ),
+          ),
         ),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Icon(Icons.auto_awesome_outlined, size: 17, color: fg),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l10n.whatsNewDividendTitle,
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: context.onTintTitle)),
-                    const SizedBox(height: 3),
-                    Text(l10n.whatsNewDividendBody,
-                        style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            height: 1.45,
-                            color: context.onTintBody)),
-                  ]),
-            ),
-            const SizedBox(width: 6),
-          ]),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextButton(
-              onPressed: () => _close(open: false),
-              style: TextButton.styleFrom(
-                  foregroundColor: fg, minimumSize: const Size(48, 40)),
-              child: Text(l10n.whatsNewDismiss,
-                  style: const TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w700)),
-            ),
-            TextButton(
-              onPressed: () => _close(open: true),
-              style: TextButton.styleFrom(
-                  foregroundColor: fg, minimumSize: const Size(48, 40)),
-              child: Text(l10n.whatsNewOpen,
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      decoration: TextDecoration.underline)),
-            ),
-          ]),
-        ]),
       ),
     );
   }

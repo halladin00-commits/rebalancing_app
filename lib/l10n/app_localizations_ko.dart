@@ -1548,14 +1548,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get whatsNewDividendTitle => '새 기능 · 결산에서 배당도 봅니다';
-
-  @override
-  String get whatsNewDividendBody => '배당을 준 종목이 있으면 기간마다 얼마였는지 함께 나옵니다.';
-
-  @override
   String get whatsNewDismiss => '닫기';
 
   @override
-  String get whatsNewOpen => '보러 가기';
+  String get whatsNewLabel => '새 기능';
+
+  @override
+  String get whatsNewDividend => '결산에서 배당 보기';
 }

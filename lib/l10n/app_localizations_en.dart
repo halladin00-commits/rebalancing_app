@@ -1622,15 +1622,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get whatsNewDividendTitle => 'New · Returns now shows dividends';
-
-  @override
-  String get whatsNewDividendBody =>
-      'If your holdings paid dividends, you\'ll see how much for each period.';
-
-  @override
   String get whatsNewDismiss => 'Dismiss';
 
   @override
-  String get whatsNewOpen => 'Take a look';
+  String get whatsNewLabel => 'New';
+
+  @override
+  String get whatsNewDividend => 'See dividends in Returns';
 }
