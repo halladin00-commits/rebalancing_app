@@ -1609,4 +1609,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get a11yDividendInfo => 'About the dividend estimate';
+
+  @override
+  String dividendGroupSub(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments',
+      one: '1 payment',
+    );
+    return '$_temp0 · avg $amount';
+  }
 }

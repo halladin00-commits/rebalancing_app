@@ -129,6 +129,13 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
 
   /// 배당 카드를 펼쳤나. 펼친 채 내보내면 그림에도 세부가 들어간다.
   bool _dividendOpen = false;
+
+  /// 배당 세부에서 날짜별로 펼친 종목. 기간을 옮겨도 그대로 둔다.
+  final Set<String> _dividendOpenItems = {};
+
+  void _toggleDividendItem(String id) => setState(() {
+        if (!_dividendOpenItems.remove(id)) _dividendOpenItems.add(id);
+      });
   int _dividendGen = 0;
 
   void _resetDividends() {
@@ -839,6 +846,8 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
       byPortfolio: true,
       expanded: _dividendOpen,
       onToggle: () => setState(() => _dividendOpen = !_dividendOpen),
+      openItems: _dividendOpenItems,
+      onToggleItem: _toggleDividendItem,
     );
   }
 
@@ -1140,6 +1149,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
       rowsTitle: _isKo ? '포트별 기여' : 'Contribution by portfolio',
       dividend: _dividends[_selected],
       dividendDetails: _dividendOpen,
+      dividendOpenItems: Set.of(_dividendOpenItems),
       dividendByPortfolio: true,
       isKo: _isKo,
       positiveColor: context.read<PnlColorNotifier>().positiveColor,

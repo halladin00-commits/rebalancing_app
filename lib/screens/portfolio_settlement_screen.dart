@@ -67,6 +67,13 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
   /// 배당 카드를 펼쳤나. 펼친 채 내보내면 그림에도 세부가 들어간다.
   bool _dividendOpen = false;
 
+  /// 배당 세부에서 날짜별로 펼친 종목. 기간을 옮겨도 그대로 둔다.
+  final Set<String> _dividendOpenItems = {};
+
+  void _toggleDividendItem(String id) => setState(() {
+        if (!_dividendOpenItems.remove(id)) _dividendOpenItems.add(id);
+      });
+
   /// 차트 가로 스크롤. 멈춘 자리를 읽어 그 구간만 계산한다.
   final ScrollController _chartScroll = ScrollController();
 
@@ -687,6 +694,8 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
       estimate: have,
       expanded: _dividendOpen,
       onToggle: () => setState(() => _dividendOpen = !_dividendOpen),
+      openItems: _dividendOpenItems,
+      onToggleItem: _toggleDividendItem,
     );
   }
 
@@ -958,6 +967,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
               SettlementService.excludedValue(pf, excluded), pf.currency),
       dividend: _dividends[_selected],
       dividendDetails: _dividendOpen,
+      dividendOpenItems: Set.of(_dividendOpenItems),
       isKo: _isKo,
       positiveColor: context.read<PnlColorNotifier>().positiveColor,
       negativeColor: context.read<PnlColorNotifier>().negativeColor,

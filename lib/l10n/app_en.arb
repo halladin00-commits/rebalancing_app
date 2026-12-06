@@ -1169,5 +1169,16 @@
   },
   "dividendInfoTitle": "About the dividend estimate",
   "dividendInfoBody": "Shares you held before each ex-dividend date, times the dividend per share.\n\n· Before tax. What reaches your account is less, and tax-advantaged accounts are taxed differently.\n· Counted by ex-dividend date. The payment usually arrives weeks later and can fall in the next period.\n· Dividend records come from public data and can be missing or late.\n· ETF distributions are counted as dividends.\n\nThis amount is not part of the return and gain shown above.",
-  "a11yDividendInfo": "About the dividend estimate"
+  "a11yDividendInfo": "About the dividend estimate",
+  "dividendGroupSub": "{count, plural, =1{1 payment} other{{count} payments}} · avg {amount}",
+  "@dividendGroupSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

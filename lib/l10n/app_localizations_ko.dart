@@ -1541,4 +1541,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get a11yDividendInfo => '배당 추정 설명';
+
+  @override
+  String dividendGroupSub(int count, String amount) {
+    return '$count회 · 회당 평균 $amount';
+  }
 }

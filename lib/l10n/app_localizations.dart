@@ -2731,6 +2731,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'배당 추정 설명'**
   String get a11yDividendInfo;
+
+  /// 배당 세부에서 같은 종목을 여러 번 받았을 때 묶은 줄의 둘째 줄. 누르면 날짜별로 펼친다.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}회 · 회당 평균 {amount}'**
+  String dividendGroupSub(int count, String amount);
 }
 
 class _AppLocalizationsDelegate

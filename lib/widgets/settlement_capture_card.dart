@@ -131,6 +131,9 @@ class SettlementCaptureCard extends StatelessWidget {
   final bool dividendDetails;
   final bool dividendByPortfolio;
 
+  /// 화면에서 날짜별로 펼쳐 둔 종목. 그림에도 펼친 채로 싣는다.
+  final Set<String> dividendOpenItems;
+
   /// 기여 줄 **전부.** 자르지 말고 넘긴다 — 넘치면 이 카드가
   /// [fitCaptureRows]로 고르고, 뺀 줄의 수와 합계를 마지막에 적는다.
   final List<CaptureRow> rows;
@@ -183,6 +186,7 @@ class SettlementCaptureCard extends StatelessWidget {
     this.dividend,
     this.dividendDetails = false,
     this.dividendByPortfolio = false,
+    this.dividendOpenItems = const {},
     this.bars = const [],
     this.selectedBar,
     this.showYearBoundary = false,
@@ -308,6 +312,7 @@ class SettlementCaptureCard extends StatelessWidget {
                         DividendRows(
                             estimate: dividend!,
                             byPortfolio: dividendByPortfolio,
+                            openItems: dividendOpenItems,
                             maxRows: 6),
                       ],
                     ]),

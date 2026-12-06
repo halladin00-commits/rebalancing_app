@@ -10,8 +10,12 @@ import '../utils/share_format.dart';
 /// 결산 화면의 「배당(추정)」 한 장.
 ///
 /// 평소에는 **총액 한 줄**이고, 누르면 세부가 아래로 펼쳐진다
-/// (2026-12-05 사용자 결정). 포트 결산은 배당 한 건씩, 전체 결산은 포트별
+/// (2026-12-05 사용자 결정). 포트 결산은 종목별, 전체 결산은 포트별
 /// 합계다. 세전·수익률 미포함 같은 단서는 제목 옆 물음표 안에 있다.
+///
+/// 여러 번 받은 종목(월배당을 연간으로 보면 열두 번)은 **한 줄로 묶고**,
+/// 그 줄을 누르면 날짜별로 펼친다 (2026-12-06 사용자 결정). 같은 이름이
+/// 열 줄 넘게 반복되던 것을 정리했다.
 ///
 /// 펼침 상태는 **화면이 들고 있다** — 펼친 채로 내보내면 공유 그림에도
 /// 세부가 들어간다. 보이는 대로 나간다.
@@ -27,12 +31,18 @@ class DividendCard extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
 
+  /// 날짜별로 펼쳐 둔 종목 ([DividendLine.itemId])
+  final Set<String> openItems;
+  final ValueChanged<String>? onToggleItem;
+
   const DividendCard({
     super.key,
     required this.estimate,
     this.byPortfolio = false,
     required this.expanded,
     required this.onToggle,
+    this.openItems = const {},
+    this.onToggleItem,
   });
 
   @override
@@ -67,7 +77,12 @@ class DividendCard extends StatelessWidget {
             ),
             if (expanded) ...[
               Divider(height: 1, color: context.dividerColor),
-              DividendRows(estimate: e, byPortfolio: byPortfolio),
+              DividendRows(
+                estimate: e,
+                byPortfolio: byPortfolio,
+                openItems: openItems,
+                onToggleItem: onToggleItem,
+              ),
             ],
           ],
         ),
@@ -173,89 +188,199 @@ class DividendSummary extends StatelessWidget {
   }
 }
 
-/// 펼친 세부. 포트 결산은 배당 한 건씩, 전체 결산은 포트별 합계.
+/// 펼친 세부. 포트 결산은 종목별, 전체 결산은 포트별 합계. 큰 것부터.
+///
+/// 같은 종목을 여러 번 받았으면 한 줄로 묶어 「11회 · 회당 평균」을 쓰고,
+/// [openItems]에 든 종목만 그 아래에 날짜별로 한 줄씩 펼친다. 한 번만
+/// 받은 종목은 묶을 것이 없으니 날짜 · 1주당 × 수량을 바로 쓴다.
 ///
 /// [maxRows]를 주면(공유 그림) 큰 것만 남기고 나머지는 「그 외 N건 합계」로
-/// 묶는다 — 연간 결산에 매달 나오는 ETF가 여럿이면 그림이 끝없이 길어진다.
-/// 남긴 줄은 원래 순서(날짜순) 그대로다.
+/// 묶는다. 펼친 종목의 날짜별 줄도 [capturePayments]개까지만 싣는다.
 class DividendRows extends StatelessWidget {
   final DividendEstimate estimate;
   final bool byPortfolio;
+
+  /// 날짜별로 펼친 종목 ([DividendLine.itemId])
+  final Set<String> openItems;
+
+  /// 묶은 줄을 눌렀을 때. null이면 못 누른다(공유 그림) — 화살표도 없다.
+  final ValueChanged<String>? onToggleItem;
+
   final int? maxRows;
 
-  const DividendRows(
-      {super.key,
-      required this.estimate,
-      this.byPortfolio = false,
-      this.maxRows});
+  /// 공유 그림에 싣는 한 종목의 날짜별 줄 상한. 월배당 1년이 12번이고,
+  /// 매주 주는 미국 ETF는 1년에 52번이라 그대로 실으면 그림이 끝이 없다.
+  static const capturePayments = 12;
+
+  const DividendRows({
+    super.key,
+    required this.estimate,
+    this.byPortfolio = false,
+    this.openItems = const {},
+    this.onToggleItem,
+    this.maxRows,
+  });
+
+  /// 화면에서는 요약 줄 끝에 펼침 화살표가 있다. 아래 줄도 그만큼 비워
+  /// 금액 열을 맞춘다 (요약 줄: 간격 4 + 화살표 20).
+  static const double _chevronSpace = 24;
+
+  bool get _tappable => onToggleItem != null;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final lang = dateLang(context);
     final e = estimate;
-
-    final all = <({String name, String? sub, double amount})>[
-      if (byPortfolio && e.byPortfolio.length > 1)
-        for (final p in e.byPortfolio)
-          (name: p.name, sub: null, amount: p.amount)
-      else
-        for (final l in e.lines)
-          (
-            name: l.name,
-            sub: l10n.dividendLine(
-                fmtMonthDay(l.exDate, lang),
-                _fmtPerShare(l.perShare, l.market),
-                l10n.sharesCount(l.shares, formatShares(l.shares))),
-            amount: l.amount,
-          ),
-    ];
-
-    var shown = all;
-    var hidden = 0;
-    var hiddenSum = 0.0;
-    final max = maxRows;
-    if (max != null && all.length > max) {
-      final bySize = [for (var i = 0; i < all.length; i++) i]
-        ..sort((a, b) => all[b].amount.compareTo(all[a].amount));
-      final keep = bySize.take(max).toSet();
-      shown = [
-        for (var i = 0; i < all.length; i++)
-          if (keep.contains(i)) all[i]
-      ];
-      hidden = all.length - max;
-      for (var i = 0; i < all.length; i++) {
-        if (!keep.contains(i)) hiddenSum += all[i].amount;
-      }
-    }
+    final all = byPortfolio && e.byPortfolio.length > 1
+        ? [
+            for (final p in e.byPortfolio)
+              (id: p.id, name: p.name, amount: p.amount, lines: <DividendLine>[])
+          ]
+        : _groupByItem(e.lines);
+    final groups = _keepLargest(all, maxRows, (g) => g.amount);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(DS.cardPaddingH, 4, DS.cardPaddingH, 6),
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final r in shown)
-            _row(context, r.name, r.sub, fmtMoney(r.amount, e.currency)),
-          if (hidden > 0)
+          for (final g in groups.shown) ..._group(context, g),
+          if (groups.hidden > 0)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                l10n.captureOthersSum(
-                    hidden, '+${fmtMoney(hiddenSum, e.currency)}'),
-                style: TextStyle(
-                    fontSize: DS.caption,
-                    fontWeight: FontWeight.w600,
-                    color: context.textTertiary),
-              ),
+              padding: const EdgeInsets.fromLTRB(
+                  DS.cardPaddingH, 8, DS.cardPaddingH, 8),
+              child: _others(context, groups.hidden, groups.hiddenSum),
             ),
         ],
       ),
     );
   }
 
-  Widget _row(BuildContext context, String name, String? sub, String amount) {
+  /// 종목 하나 = 묶음 하나. 큰 것부터, 같으면 먼저 받은 것부터.
+  /// 묶음 안은 [DividendEstimate.lines]의 날짜순 그대로다.
+  static List<_Group> _groupByItem(List<DividendLine> lines) {
+    final by = <String, List<DividendLine>>{};
+    for (final l in lines) {
+      by.putIfAbsent(l.itemId, () => []).add(l);
+    }
+    final out = [
+      for (final ls in by.values)
+        (
+          id: ls.first.itemId,
+          name: ls.first.name,
+          amount: ls.fold(0.0, (s, l) => s + l.amount),
+          lines: ls,
+        )
+    ];
+    out.sort((a, b) {
+      final c = b.amount.compareTo(a.amount);
+      return c != 0 ? c : a.lines.first.exDate.compareTo(b.lines.first.exDate);
+    });
+    return out;
+  }
+
+  /// [items]가 [max]개를 넘으면 큰 것 [max]개만 **원래 순서대로** 남긴다.
+  static ({List<T> shown, int hidden, double hiddenSum}) _keepLargest<T>(
+      List<T> items, int? max, double Function(T) size) {
+    if (max == null || items.length <= max) {
+      return (shown: items, hidden: 0, hiddenSum: 0.0);
+    }
+    final bySize = [for (var i = 0; i < items.length; i++) i]
+      ..sort((a, b) => size(items[b]).compareTo(size(items[a])));
+    final keep = bySize.take(max).toSet();
+    var sum = 0.0;
+    for (var i = 0; i < items.length; i++) {
+      if (!keep.contains(i)) sum += size(items[i]);
+    }
+    return (
+      shown: [
+        for (var i = 0; i < items.length; i++)
+          if (keep.contains(i)) items[i]
+      ],
+      hidden: items.length - max,
+      hiddenSum: sum,
+    );
+  }
+
+  List<Widget> _group(BuildContext context, _Group g) {
+    final l10n = context.l10n;
+    final cur = estimate.currency;
+    final many = g.lines.length > 1;
+    final open = many && openItems.contains(g.id);
+
+    final String? sub = g.lines.isEmpty
+        ? null
+        : many
+            ? l10n.dividendGroupSub(
+                g.lines.length, fmtMoney(g.amount / g.lines.length, cur))
+            : _lineText(context, g.lines.single);
+
+    Widget row = _row(
+      context,
+      g.name,
+      sub,
+      fmtMoney(g.amount, cur),
+      chevron: _tappable && many
+          ? (open ? Icons.expand_less : Icons.expand_more)
+          : null,
+    );
+    if (_tappable && many) {
+      row = Semantics(
+        container: true,
+        button: true,
+        expanded: open,
+        child: InkWell(onTap: () => onToggleItem!(g.id), child: row),
+      );
+    }
+    if (!open) return [row];
+
+    final pays = _keepLargest(
+        g.lines, maxRows == null ? null : capturePayments, (l) => l.amount);
+    return [
+      row,
+      Padding(
+        // 들여 써서 위 종목의 세부임을 보인다. 금액은 위 줄 금액과 같은 열.
+        padding: EdgeInsets.fromLTRB(DS.cardPaddingH + 12, 0,
+            DS.cardPaddingH + (_tappable ? _chevronSpace : 0), 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final l in pays.shown)
+              _payment(context, _lineText(context, l), fmtMoney(l.amount, cur)),
+            if (pays.hidden > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: _others(context, pays.hidden, pays.hiddenSum),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// 「10.29 · ₩35 × 7014주」
+  String _lineText(BuildContext context, DividendLine l) {
+    final l10n = context.l10n;
+    return l10n.dividendLine(
+        fmtMonthDay(l.exDate, dateLang(context)),
+        _fmtPerShare(l.perShare, l.market),
+        l10n.sharesCount(l.shares, formatShares(l.shares)));
+  }
+
+  Widget _others(BuildContext context, int count, double sum) {
+    return Text(
+      context.l10n
+          .captureOthersSum(count, '+${fmtMoney(sum, estimate.currency)}'),
+      style: TextStyle(
+          fontSize: DS.caption,
+          fontWeight: FontWeight.w600,
+          color: context.textTertiary),
+    );
+  }
+
+  Widget _row(BuildContext context, String name, String? sub, String amount,
+      {IconData? chevron}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(DS.cardPaddingH, 8, DS.cardPaddingH, 8),
       child: Row(
         children: [
           Expanded(
@@ -298,6 +423,39 @@ class DividendRows extends StatelessWidget {
                 color: context.textPrimary,
                 fontFeatures: const [FontFeature.tabularFigures()]),
           ),
+          if (_tappable)
+            SizedBox(
+              width: _chevronSpace,
+              child: chevron == null
+                  ? null
+                  : Align(
+                      alignment: Alignment.centerRight,
+                      child: Icon(chevron,
+                          size: 20, color: context.textTertiary),
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 펼친 날짜별 한 줄. 종목 이름은 위에 한 번만 있으니 되풀이하지 않는다.
+  Widget _payment(BuildContext context, String text, String amount) {
+    final style = TextStyle(
+        fontSize: DS.body,
+        fontWeight: FontWeight.w500,
+        color: context.textSecondary,
+        fontFeatures: const [FontFeature.tabularFigures()]);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(text,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+          ),
+          const SizedBox(width: 10),
+          Text(amount, style: style.copyWith(fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -315,3 +473,11 @@ class DividendRows extends StatelessWidget {
     return '\$$s';
   }
 }
+
+/// 세부의 한 줄 묶음. 포트별 합계 줄은 [lines]가 비어 있다.
+typedef _Group = ({
+  String id,
+  String name,
+  double amount,
+  List<DividendLine> lines,
+});
