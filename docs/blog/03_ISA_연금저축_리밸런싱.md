@@ -119,7 +119,7 @@ ISA는 정해진 의무 기간 전에 해지하면 혜택을 돌려줘야 하고
 
 [사진: 몇 주 사고팔지 나오는 화면 — screenshots_next/framed/2_plan.png]
 
-구글 플레이에서 '리밸런싱 자산배분'으로 검색하시거나 아래 링크로 받으실 수 있습니다. 무료입니다.
+이 글에 넣은 화면 두 장이 모두 이 앱 화면입니다. 직접 써 보고 싶으시면 아래 링크에서 받으실 수 있습니다. 무료입니다.
 
 https://play.google.com/store/apps/details?id=com.xaxavoo.rebalancing&hl=ko&utm_source=naverblog&utm_campaign=taxaccount
 
