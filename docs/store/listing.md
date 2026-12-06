@@ -1,4 +1,4 @@
-# Play Console 스토어 등록정보 (v1.2.0, 2026-11-20 출시)
+# Play Console 스토어 등록정보 (v1.3.0 준비 중 · 지금 스토어는 v1.2.0)
 
 지금 스토어에 올라가 있는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
@@ -36,36 +36,36 @@ Play Console 「출시 노트」 칸에 상자째 붙입니다. `<ko-KR>` 같은
 
 ```
 <ko-KR>
-v1.2.0 — 증권사 잔고 화면을 캡처하면 종목이 들어옵니다
+v1.3.0 — 결산에서 배당도 봅니다
 
 ✨ 새로워진 것
-• 잔고 캡처로 불러오기: 증권사 앱의 잔고 화면을 캡처해 고르면 종목·수량·평단가를 읽어 옵니다. 국내·미국 증권사 앱을 읽으며, 이미지는 기기 밖으로 나가지 않습니다
-• 미국 종목을 한글 이름으로 찾습니다 (애플 → AAPL)
-• 백업한 지 30일이 지나면 첫 화면에서 알려드립니다
-• 포트폴리오 메뉴에서 리밸런싱으로 바로 갑니다
+• 배당(추정): 결산에서 기간마다 배당이 얼마였는지 따로 보여 줍니다. 배당락일 기준 세전 어림값이며, 수익률에는 넣지 않습니다
+• 누르면 종목별로 펼쳐집니다. 월배당처럼 여러 번 받은 종목은 한 줄로 묶이고, 그 줄을 누르면 날짜별로 보입니다
+• 결산 이미지를 저장·공유할 때 배당도 함께 들어갑니다
 
 🔧 바뀐 것
-• 시세는 늘 자동으로 받습니다. 포트폴리오별 「시세」 스위치를 없앴습니다. 꺼 두셨다면 다음 새로고침에 받은 시세로 바뀝니다
-• 소수점 매매 수량은 늘 내림합니다. 반올림을 고르셨다면 제안 수량이 달라질 수 있습니다
-• 검색에 없어 직접 입력한 종목은 현재가를 넣어야 조정 제안이 나옵니다
+• 「결산 제외」 안내는 포트폴리오별 결산에서만 보입니다. 종목을 앱에 추가하기 전에 끝난 기간에는 띄우지 않습니다
+• 결산 탭을 분기로 보다가 첫 화면의 「결산 준비」를 누르면 다른 기간의 숫자가 보일 수 있던 문제를 고쳤습니다
 </ko-KR>
 <en-US>
-v1.2.0 — Import your holdings from a screenshot
+v1.3.0 — Dividends in Returns
 
 ✨ New
-• Pick screenshots of your broker app's holdings screen and the app reads the stocks, quantities and average cost. Images never leave your device
-• A reminder on the home screen when your last backup is over 30 days old
-• Jump to Rebalance from a portfolio's menu
+• Dividends (est.): Returns shows what your holdings paid in each period, before tax, kept out of your return
+• Tap for each holding. Monthly payers fold into one line; tap it for each payment
+• Saved and shared images include dividends
 
 🔧 Changed
-• Prices are always fetched; the per-portfolio switch is gone
-• Fractional quantities always round down
-• Holdings entered by hand need a current price
+• "Excluded from returns" now shows only in a single portfolio's Returns
+• Dates use month names (Nov 1 – 30)
+• Fixed: Returns opened from the home card could show another period's numbers
 </en-US>
 ```
 
 - **「바뀐 것」을 빼지 않습니다.** 쓰던 분의 숫자가 어제와 달라지는 변경은 적어 두지 않으면 버그로 읽힙니다.
-- 영어판에는 한글 이름 검색을 뺐습니다. 영어 독자에게 의미가 없습니다.
+- v1.3.0: 「배당(추정)」은 앱 화면의 이름 그대로입니다. 「받은 배당」이라 쓰지 않았습니다 — 입금이 아니라 배당락일 기준 어림값입니다.
+- v1.3.0 영어판에만 날짜 표기 변경을 적었습니다. 한국어 화면은 그대로입니다.
+- 업데이트한 분에게는 첫 화면에 「새 기능 · 결산에서 배당 보기」 띠가 한 번 뜹니다. 노트에는 안 적었습니다.
 
 ---
 
@@ -131,6 +131,7 @@ v1.2.0 — Import your holdings from a screenshot
 • 주간·월간·분기·연간 수익률을 기간을 골라 확인합니다
 • 어느 계좌가, 어느 종목이 얼마나 기여했는지 나눠 봅니다
 • 넣고 뺀 돈은 수익률에서 제외해 계산합니다
+• 기간마다 배당이 얼마였는지 따로 보여줍니다 (세전 어림값, 수익률과 별도)
 
 
 ■ 거래 내역
@@ -254,6 +255,7 @@ Covers listings in Korea and the United States.
 • Weekly, monthly, quarterly and yearly returns — pick any period
 • See which account and which holding contributed how much
 • Money paid in and taken out is excluded from the return
+• See an estimate of the dividends paid in each period, kept separate from your return
 
 
 ■ Transactions

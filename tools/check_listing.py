@@ -91,6 +91,11 @@ def blocks(text):
             continue
         code = re.search(r'^```\n(.*?)^```', sec, re.S | re.M)
         if not code:
+            # 원고 구역인데 상자가 없으면 **조용히 넘기지 않는다.** 2026-12-06
+            # 출시 노트를 고치다 여는 ``` 를 지웠는데, 검사가 그 구역을 통째로
+            # 건너뛰고 「모두 통과」라 해서 500자 초과를 놓칠 뻔했다.
+            if limit_for(m.group(1)):
+                out.append((m.group(1), None))
             continue
         body = code.group(1)
         # 출시 노트는 한 상자에 <ko-KR>…</ko-KR><en-US>…</en-US>로 함께 둔다.
@@ -131,6 +136,10 @@ def main():
         print('== %s' % path)
         text = io.open(path, encoding='utf-8').read()
         for head, body in blocks(text):
+            if body is None:
+                print('   원고없음 %s — 회색 상자(```)를 못 찾았습니다' % head)
+                fails += 1
+                continue
             body = body.rstrip('\n')
             name = head.split('(')[0].strip()
             lim = limit_for(head)
