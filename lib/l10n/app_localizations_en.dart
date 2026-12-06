@@ -1620,4 +1620,17 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 · avg $amount';
   }
+
+  @override
+  String get whatsNewDividendTitle => 'New · Returns now shows dividends';
+
+  @override
+  String get whatsNewDividendBody =>
+      'If your holdings paid dividends, you\'ll see how much for each period.';
+
+  @override
+  String get whatsNewDismiss => 'Dismiss';
+
+  @override
+  String get whatsNewOpen => 'Take a look';
 }

@@ -21,6 +21,7 @@ import 'services/consent_service.dart';
 import 'services/full_screen_ads.dart';
 import 'services/notification_service.dart';
 import 'widgets/disclaimer_dialog.dart';
+import 'widgets/whats_new_card.dart';
 import 'widgets/notification_primer.dart';
 import 'widgets/app_logo.dart';
 import 'l10n/app_localizations.dart';
@@ -555,6 +556,9 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
   Future<void> _checkOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     final done = prefs.getBool('onboarding_done') ?? false;
+    // 새로 깐 기기에는 「새 기능」 카드를 띄우지 않는다 — 처음 쓰는
+    // 사람에게는 전부 새 기능이다. 자산 화면이 그려지기 **전에** 적어 둔다.
+    await WhatsNew.markIfFreshInstall(prefs, onboardingDone: done);
     if (mounted) setState(() => _onboardingDone = done);
   }
 

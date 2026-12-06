@@ -18,6 +18,7 @@ import 'transaction_import_screen.dart';
 import 'holdings_import_screen.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/backup_reminder.dart';
+import '../widgets/whats_new_card.dart';
 import '../widgets/brand_stat_tile.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/collapsing_header.dart';
@@ -437,8 +438,12 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     if (portfolios.isNotEmpty) ...[
-                      // 기록은 이 폰에만 있다 — 백업이 오래됐으면 여기서 알린다
-                      BackupReminder(portfolios: portfolios),
+                      // 업데이트로 생긴 큰 기능을 한 번 알린다. 알릴 게 없으면
+                      // 그 자리에 백업 알림 — 기록은 이 폰에만 있다.
+                      WhatsNewCard(
+                        onOpen: _openWhatsNew,
+                        fallback: BackupReminder(portfolios: portfolios),
+                      ),
                       _buildActionCards(context, portfolios),
                       const SizedBox(height: 10),
                       _buildPortfolioCard(context, portfolios),
@@ -827,6 +832,16 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
         ],
       ),
     );
+  }
+
+  /// 「새 기능」 카드의 「보러 가기」 — 배당이 보이는 연간 결산을 연다.
+  void _openWhatsNew() {
+    final open = widget.onOpenSettlement;
+    if (open != null) {
+      open(SettlementPeriod.yearly, WhatsNew.yearToShow(DateTime.now()));
+    } else {
+      widget.onNavigateToTab?.call(2);
+    }
   }
 
   Widget _actionCard(

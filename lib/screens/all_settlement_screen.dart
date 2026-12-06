@@ -221,10 +221,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
 
   /// 요청한 기간을 고른 채로 연다.
   void _jumpTo(SettlementJump j) {
-    setState(() {
-      _period = j.period;
-      _selected = j.key;
-    });
+    setState(() => _switchPeriod(j.period, j.key));
     _loadVisible(around: j.key);
     _scrollToSelected();
   }
@@ -367,18 +364,27 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
 
   void _changePeriod(SettlementPeriod p) {
     if (_period == p) return;
-    setState(() {
+    setState(() => _switchPeriod(p, SettlementService.currentKey(p)));
+    if (_chartScroll.hasClients) _chartScroll.jumpTo(0);
+    _loadVisible();
+  }
+
+  /// 기간 단위와 고른 칸을 바꾼다. 탭으로 바꿀 때도, 다른 화면에서
+  /// 건너올 때도([_jumpTo]) **이 길 하나만** 쓴다.
+  ///
+  /// `PeriodKey`는 기간 단위를 식별에 넣지 않는다 — 월간 3월과 분기 3분기가
+  /// 둘 다 (2026, 3)이다. 옛 결과를 남겨 두면 단위를 바꾼 직후 **3월 숫자가
+  /// 3분기 라벨 밑에 뜬다.** 지어낸 숫자보다 빈 화면이 낫다. 예전에는
+  /// 건너올 때 이걸 안 거쳐서, 분기를 보다가 자산 화면의 「결산 준비」로
+  /// 넘어오면 분기 숫자가 월 라벨 밑에 뜰 수 있었다.
+  void _switchPeriod(SettlementPeriod p, PeriodKey key) {
+    if (_period != p) {
       _period = p;
-      // `PeriodKey`는 기간 단위를 식별에 넣지 않는다 — 월간 3월과 분기 3분기가
-      // 둘 다 (2026, 3)이다. 옛 결과를 남겨 두면 단위를 바꾼 직후 **3월 숫자가
-      // 3분기 라벨 밑에 뜬다.** 지어낸 숫자보다 빈 화면이 낫다.
       _results.clear();
       _busy.clear();
       _resetDividends();
-      _selected = SettlementService.currentKey(p);
-    });
-    if (_chartScroll.hasClients) _chartScroll.jumpTo(0);
-    _loadVisible();
+    }
+    _selected = key;
   }
 
   void _selectKey(PeriodKey key) {

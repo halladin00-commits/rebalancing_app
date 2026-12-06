@@ -2737,6 +2737,30 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'{count}회 · 회당 평균 {amount}'**
   String dividendGroupSub(int count, String amount);
+
+  /// 업데이트 뒤 자산 화면에 한 번 뜨는 새 기능 카드의 제목. 한 줄에 들어가야 한다.
+  ///
+  /// In ko, this message translates to:
+  /// **'새 기능 · 결산에서 배당도 봅니다'**
+  String get whatsNewDividendTitle;
+
+  /// No description provided for @whatsNewDividendBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'배당을 준 종목이 있으면 기간마다 얼마였는지 함께 나옵니다.'**
+  String get whatsNewDividendBody;
+
+  /// No description provided for @whatsNewDismiss.
+  ///
+  /// In ko, this message translates to:
+  /// **'닫기'**
+  String get whatsNewDismiss;
+
+  /// No description provided for @whatsNewOpen.
+  ///
+  /// In ko, this message translates to:
+  /// **'보러 가기'**
+  String get whatsNewOpen;
 }
 
 class _AppLocalizationsDelegate
