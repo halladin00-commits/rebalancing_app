@@ -27,6 +27,9 @@ class FullScreenAds {
 
   static bool get isReady => _cached != null;
 
+  /// 지금 광고가 화면을 덮고 있는가. 별점 창이 그 위에 겹치지 않게 본다.
+  static bool get isShowing => _showing;
+
   /// 받아 두기만 한다. 앱을 켜자마자 부른다.
   static void preload() {
     if (_cached != null || _loading) return;

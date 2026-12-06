@@ -11,6 +11,7 @@ import '../utils/money_format.dart';
 import '../models/portfolio.dart';
 import '../services/asset_backfill_service.dart';
 import '../services/dividend_service.dart';
+import '../services/review_service.dart';
 import '../services/settlement_service.dart';
 import '../theme/design_system.dart';
 import '../services/ad_service.dart';
@@ -873,6 +874,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
         content: Text(ok ? l10n.savedToGallery : l10n.saveFailed),
         duration: const Duration(seconds: 2),
       ));
+      if (ok) _askReview();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -908,7 +910,9 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
       final file = File(
           '${dir.path}/settlement_${DateTime.now().millisecondsSinceEpoch}.png');
       await file.writeAsBytes(bytes);
-      await Share.shareXFiles([XFile(file.path)]);
+      final shared = await Share.shareXFiles([XFile(file.path)]);
+      // 공유 창을 그냥 닫았으면 묻지 않는다
+      if (mounted && shared.status == ShareResultStatus.success) _askReview();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -919,6 +923,18 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
+  }
+
+  /// 결산 이미지를 저장·공유한 직후 — 별점 창을 물어도 되는지는
+  /// [ReviewService]가 정한다(손실 난 기간은 안 묻는다).
+  void _askReview() {
+    final r = _current;
+    if (r == null) return;
+    ReviewService.onSettlementExported(
+      returnRate: r.returnRate,
+      firstTransaction: AssetBackfillService.firstTransactionDay(
+          context.read<PortfolioProvider>().portfolios),
+    );
   }
 
   /// 기여 막대의 분모. **화면과 캡처가 같은 값을 써야 한다.**
