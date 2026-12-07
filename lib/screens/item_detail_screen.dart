@@ -20,6 +20,7 @@ import '../widgets/bottom_banner_ad.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/capture_frame.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/dashed_border_box.dart';
 import '../widgets/list_card.dart';
 import 'item_form_screen.dart';
 import 'transaction_form_screen.dart';
@@ -80,6 +81,16 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     ),
                     const SizedBox(height: DS.cardGap),
                     _buildTransactions(context, pf, item),
+                    // 포트 화면의 「+ 종목 추가」처럼 목록 맨 아래에서 바로
+                    // 넣는다 (2026-12-07). ⋮ 메뉴의 같은 항목도 남겨 둔다.
+                    // 캡처는 [_buildCapture]가 따로 조립하므로 그림에는 안 들어간다.
+                    if (!item.isCash) ...[
+                      const SizedBox(height: 10),
+                      DashedAddButton(
+                        label: l10n.addTransaction,
+                        onTap: () => _openAddTransaction(pf, item),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -572,15 +583,19 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         );
       }),
       if (!item.isCash)
-        MenuAction(Icons.receipt_long_outlined, l10n.addTransaction, () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TransactionFormScreen(portfolio: pf, item: item),
-            ),
-          );
-        }),
+        MenuAction(Icons.receipt_long_outlined, l10n.addTransaction,
+            () => _openAddTransaction(pf, item)),
     ];
+  }
+
+  /// 이 종목에 거래 하나 넣기 — 목록 아래 점선 버튼과 ⋮ 메뉴가 같이 쓴다.
+  void _openAddTransaction(Portfolio pf, PortfolioItem item) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TransactionFormScreen(portfolio: pf, item: item),
+      ),
+    );
   }
 
 }

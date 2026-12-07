@@ -1187,30 +1187,9 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
   }
 
   Widget _buildAddCard(BuildContext context) {
-    return InkWell(
+    return DashedAddButton(
+      label: context.l10n.portfolioAddBtn,
       onTap: () => _showCreateDialog(context),
-      borderRadius: BorderRadius.circular(DS.tileRadius),
-      child: DashedBorderBox(
-        color: const Color(0xFFD6CFBC),
-        radius: DS.tileRadius,
-        child: SizedBox(
-          height: 46,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add, size: 19, color: context.brand),
-              const SizedBox(width: 8),
-              Text(
-                context.l10n.portfolioAddBtn,
-                style: TextStyle(
-                    fontSize: DS.sectionTitle,
-                    fontWeight: FontWeight.w700,
-                    color: context.brand),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 

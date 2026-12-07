@@ -1373,7 +1373,8 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
   Widget _buildSlimAddCard(BuildContext context, Portfolio pf) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
+      child: DashedAddButton(
+        label: context.l10n.addStock,
         // 종목 추가 안에서 잔고 캡처로 담았을 수 있다 — 돌아오면 메뉴의
         // 「마지막 기록 되돌리기」 줄을 다시 읽는다
         onTap: () => Navigator.push(
@@ -1384,23 +1385,6 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
         ).then((_) {
           if (mounted) _syncUndoForCurrent();
         }),
-        borderRadius: BorderRadius.circular(DS.tileRadius),
-        child: DashedBorderBox(
-          color: const Color(0xFFD6CFBC),
-          radius: DS.tileRadius,
-          child: SizedBox(
-            height: 46,
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.add, size: 19, color: context.brand),
-              const SizedBox(width: 8),
-              Text(context.l10n.addStock,
-                  style: TextStyle(
-                      fontSize: DS.sectionTitle,
-                      fontWeight: FontWeight.w700,
-                      color: context.brand)),
-            ]),
-          ),
-        ),
       ),
     );
   }
