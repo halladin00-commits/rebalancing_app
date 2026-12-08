@@ -61,10 +61,17 @@ class FieldRow extends StatelessWidget {
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: context.textPrimary),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
               border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(vertical: 10),
+              // 입력 중인 칸도 **같은 둥근 상자**로, 테두리만 브랜드색.
+              // 테마에 `focusedBorder`가 없어 위의 `border`(없음)로 떨어지면,
+              // 누르는 순간 칸이 테두리 없는 네모로 바뀌었다.
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+                borderSide: BorderSide(color: context.brand, width: 1.4),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
               hintText: '0',
             ),
           ),
