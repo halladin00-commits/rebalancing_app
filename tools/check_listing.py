@@ -128,6 +128,15 @@ def wrapped_prose(body):
     return bad
 
 
+def expected_release_notes():
+    """`assets/release_notes.json` 맨 위 판으로 만든 출시 노트 — 언어별 본문."""
+    import os
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import release_notes as rn
+    latest = rn.load()[0]
+    return {tag: rn.body(latest, lang) for tag, lang in rn.LANGS}
+
+
 def main():
     # 윈도 콘솔(cp949)은 —·「」를 못 찍고 죽는다
     if hasattr(sys.stdout, 'reconfigure'):
@@ -170,6 +179,18 @@ def main():
                 else:
                     print('            큰 글씨 한 줄에 들어갑니다 '
                           '(폭 %.0f / %.0f)' % (px, ONE_LINE))
+
+            # 출시 노트는 손으로 쓰지 않는다 — 앱 공지사항과 같은 원고에서 만든다.
+            # 상자를 손으로 고치면 앱 안 공지와 스토어가 갈라진다.
+            if path == FILES[0] and ('출시 노트' in head):
+                lang = head.split(' ')[0]
+                made = expected_release_notes().get(lang)
+                if made is not None and made != body:
+                    print('   원고다름 %s — assets/release_notes.json과 다릅니다.'
+                          % name)
+                    print('            └ python tools/release_notes.py 로 다시 '
+                          '만들어 붙이십시오.')
+                    fails += 1
 
             for lineno, ln in wrapped_prose(body):
                 print('   줄바꿈   %s %d행: %s…' % (name, lineno, ln[:38]))

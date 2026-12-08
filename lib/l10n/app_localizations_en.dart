@@ -692,7 +692,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notice => 'Notice';
+  String get notice => 'Notices';
 
   @override
   String get dayChange => 'Day Change';
@@ -1629,6 +1629,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get whatsNewAvgCalc => 'Average cost calculator';
+
+  @override
+  String get noticesCurrent => 'Your version';
 
   @override
   String get avgCalcTitle => 'Average Cost Calculator';

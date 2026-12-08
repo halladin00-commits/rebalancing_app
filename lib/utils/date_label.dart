@@ -30,6 +30,11 @@ String fmtMonthDay(DateTime d, String lang) => lang == 'ko'
     ? '${_p2(d.month)}.${_p2(d.day)}'
     : '${_months[d.month - 1]} ${d.day}';
 
+/// `2026.12` / `Dec 2026` — 공지사항의 판별 출시 달
+String fmtYearMonth(DateTime d, String lang) => lang == 'ko'
+    ? '${d.year}.${_p2(d.month)}'
+    : '${_months[d.month - 1]} ${d.year}';
+
 /// `11.01 12:40` / `Nov 1 12:40`
 String fmtMonthDayTime(DateTime d, String lang) =>
     '${fmtMonthDay(d, lang)} ${_p2(d.hour)}:${_p2(d.minute)}';

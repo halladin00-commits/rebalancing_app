@@ -1557,6 +1557,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get whatsNewAvgCalc => '물타기 · 평단가 계산기';
 
   @override
+  String get noticesCurrent => '지금 쓰는 판';
+
+  @override
   String get avgCalcTitle => '물타기 · 평단가 계산기';
 
   @override

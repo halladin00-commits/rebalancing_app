@@ -1,4 +1,4 @@
-# Play Console 스토어 등록정보 (v1.3.0, 2026-12-07 출시)
+# Play Console 스토어 등록정보 (v1.4.0 — 출시 준비 중)
 
 지금 스토어에 올라가 있는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
@@ -36,36 +36,37 @@ Play Console 「출시 노트」 칸에 상자째 붙입니다. `<ko-KR>` 같은
 
 ```
 <ko-KR>
-v1.3.0 — 결산에서 배당도 봅니다
+v1.4.0 — 물타기 · 평단가 계산기
 
 ✨ 새로워진 것
-• 배당(추정): 결산에서 기간마다 배당이 얼마였는지 따로 보여 줍니다. 배당락일 기준 세전 어림값이며, 수익률에는 넣지 않습니다
-• 누르면 종목별로 펼쳐집니다. 월배당처럼 여러 번 받은 종목은 한 줄로 묶이고, 그 줄을 누르면 날짜별로 보입니다
-• 결산 이미지를 저장·공유할 때 배당도 함께 들어갑니다
+• 물타기 · 평단가 계산기: 몇 주를 더 사면 평단가가 얼마가 되는지, 평단가를 목표까지 낮추려면 몇 주가 필요한지 바로 계산합니다
+• 종목 화면의 「더 사면 평단가는?」을 누르면 그 종목 숫자가 채워진 채 열리고, 「이대로 거래 기록」으로 바로 기록합니다. 더보기 「도구」에서도 엽니다
+• 종목 화면의 거래 내역 맨 아래에서 바로 거래를 추가합니다
+• 더보기 「공지사항」에서 판마다 바뀐 내용을 봅니다
 
 🔧 바뀐 것
-• 「결산 제외」 안내는 포트폴리오별 결산에서만 보입니다. 종목을 앱에 추가하기 전에 끝난 기간에는 띄우지 않습니다
-• 결산 탭을 분기로 보다가 첫 화면의 「결산 준비」를 누르면 다른 기간의 숫자가 보일 수 있던 문제를 고쳤습니다
+• 평단가를 증권사와 같은 이동평균법으로 계산합니다. 판 뒤에 다시 산 종목은 평단가와 평가손익이 달라질 수 있습니다
 </ko-KR>
 <en-US>
-v1.3.0 — Dividends in Returns
+v1.4.0 — Average cost calculator
 
 ✨ New
-• Dividends (est.): Returns shows what your holdings paid in each period, before tax, kept out of your return
-• Tap for each holding. Monthly payers fold into one line; tap it for each payment
-• Saved and shared images include dividends
+• Average cost calculator: see your new average before buying more, or the shares needed to reach a target
+• Open it from a holding ("What if I buy more?") with its numbers filled in; record the trade in one tap. Also in More › Tools
+• Add a trade from the bottom of a holding's history
+• Release notes in More › Notices
 
 🔧 Changed
-• "Excluded from returns" now shows only in a single portfolio's Returns
-• Dates use month names (Nov 1 – 30)
-• Fixed: Returns opened from the home card could show another period's numbers
+• Average cost now uses the moving-average method brokers use. If you sold and bought back, your average and gain may change
 </en-US>
 ```
 
+- **원고는 `assets/release_notes.json` 하나입니다** — 더보기 「공지사항」과 같은 글입니다.
+  고칠 때는 JSON을 고치고 `python tools/release_notes.py`로 이 상자를 다시 만듭니다.
+  상자를 손으로 고치면 `check_listing.py`가 잡습니다.
 - **「바뀐 것」을 빼지 않습니다.** 쓰던 분의 숫자가 어제와 달라지는 변경은 적어 두지 않으면 버그로 읽힙니다.
-- v1.3.0: 「배당(추정)」은 앱 화면의 이름 그대로입니다. 「받은 배당」이라 쓰지 않았습니다 — 입금이 아니라 배당락일 기준 어림값입니다.
-- v1.3.0 영어판에만 날짜 표기 변경을 적었습니다. 한국어 화면은 그대로입니다.
-- 업데이트한 분에게는 첫 화면에 「새 기능 · 결산에서 배당 보기」 띠가 한 번 뜹니다. 노트에는 안 적었습니다.
+- v1.4.0: 평단가 줄(이동평균법)은 꼭 남깁니다. 판 적이 있는 종목은 업데이트 뒤 평단가가 바뀝니다.
+- 업데이트한 분에게는 첫 화면에 「새 기능 · 물타기 · 평단가 계산기」 띠가 한 번 뜹니다.
 
 ---
 
@@ -82,7 +83,7 @@ v1.3.0 — Dividends in Returns
 ## 간단한 설명 (80자 제한)
 
 ```
-주식·ETF 리밸런싱 계산기. ISA·연금저축·미국주식 비중과 사고팔 수량, 수익률을 한 번에
+주식·ETF 리밸런싱 계산기. ISA·연금저축·미국주식 비중과 사고팔 수량, 수익률, 물타기 평단가까지 한 번에
 ```
 
 - **2026-11-17 결정: 한 줄 맞춤을 버리고 검색 유입을 택했습니다.** 폰에서
@@ -92,6 +93,8 @@ v1.3.0 — Dividends in Returns
 - 단어를 더 넣지 않습니다. 검색어만 늘어놓으면 Play 정책 위반입니다.
   「무료」 같은 가격 홍보도 못 씁니다.
 - 효과는 Play Console 유입 보고서에서 「스토어 검색」 설치 수 전후로 잽니다.
+- v1.4.0: 끝에 「물타기 평단가까지」 — 계산기 검색어. 앱 이름·스크린샷에는 넣지 않았습니다
+  (2026-12-08 사용자와 정함, docs/DECISIONS.md).
 
 ## 자세한 설명 (4000자 제한)
 
@@ -105,6 +108,14 @@ v1.3.0 — Dividends in Returns
 • 국내 주요 증권사와 미국 증권사 앱의 화면을 읽습니다
 • 읽은 내용은 넣기 전에 확인하고 고를 수 있습니다
 • 이미지는 기기 안에서만 읽습니다. 어디로도 보내지 않습니다
+
+
+■ 물타기 · 평단가 계산기
+
+• 지금 평단가와 수량에 몇 주를 더 사면 평단가가 얼마가 되는지 바로 계산합니다
+• 평단가를 목표까지 낮추려면 그 값에 몇 주를 사야 하는지 알려드립니다
+• 1차·2차로 나눠 사는 경우도 한 번에 계산합니다
+• 종목을 등록하지 않아도 바로 쓸 수 있고, 등록한 종목은 숫자가 채워진 채로 열립니다
 
 
 ■ 자산 현황
@@ -136,7 +147,7 @@ v1.3.0 — Dividends in Returns
 
 ■ 거래 내역
 
-• 매수·매도를 날짜·수량·단가로 기록하면 보유 수량과 평단가가 자동으로 잡힙니다
+• 매수·매도를 날짜·수량·단가로 기록하면 보유 수량과 평단가가 자동으로 잡힙니다. 평단가는 증권사와 같은 이동평균법으로 냅니다
 • 증권사에서 받은 거래 내역 파일을 올리면 한 번에 들어옵니다
 
 
@@ -157,6 +168,7 @@ v1.3.0 — Dividends in Returns
 • 자산배분 포트폴리오를 정기적으로 리밸런싱하시는 분
 • 여러 계좌에 나눠 담아 전체 비중이 한눈에 안 들어오는 분
 • 매도·매수 수량을 매번 계산기나 엑셀로 두드리던 분
+• 물타기 전에 평단가가 얼마나 내려갈지 미리 보고 싶은 분
 • 내 투자가 이번 달·이번 분기에 어땠는지 알고 싶은 분
 
 
@@ -232,6 +244,14 @@ Covers listings in Korea and the United States.
 • Images are read on your device. They are never uploaded
 
 
+■ Average cost calculator
+
+• See what your average cost becomes before you buy more shares
+• Find how many shares it takes to bring your average down to a target price
+• Plan buys in several rounds and see the combined result
+• Use it without adding any holdings, or open it from a holding with its numbers filled in
+
+
 ■ Assets
 
 • Keep accounts apart — brokerage, IRA, 401(k) — and still see one combined total
@@ -260,7 +280,7 @@ Covers listings in Korea and the United States.
 
 ■ Transactions
 
-• Record buys and sells by date, quantity and price — share count and average cost follow on their own
+• Record buys and sells by date, quantity and price — share count and average cost follow on their own, using the moving-average method brokers use
 • Upload a transaction file from your broker and it all comes in at once
 
 

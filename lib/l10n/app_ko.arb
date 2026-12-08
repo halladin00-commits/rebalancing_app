@@ -1227,6 +1227,7 @@
   "@whatsNewAvgCalc": {
     "description": "업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠. 누르면 평단가 계산기가 열린다. 한 줄에 들어가야 한다."
   },
+  "noticesCurrent": "지금 쓰는 판",
   "avgCalcTitle": "물타기 · 평단가 계산기",
   "@avgCalcTitle": {
     "description": "계산기 화면 제목 · 더보기 「도구」 줄 · 첫 화면 줄. 「물타기 계산기」「평단가 계산기」 검색어를 둘 다 담는다."

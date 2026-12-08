@@ -15,6 +15,7 @@ import '../widgets/app_logo.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/disclaimer_dialog.dart';
 import 'avg_cost_calculator_screen.dart';
+import 'notices_screen.dart';
 import 'notification_settings_screen.dart';
 
 /// 더보기 탭 (v23a).
@@ -221,9 +222,21 @@ class _MoreScreenState extends State<MoreScreen> {
                         value: _isKo ? '파일에서' : 'From file',
                         onTap: _restore,
                       ),
+                      // 판마다 바뀐 것 (2026-12-08). 원래 이 줄은 투자 유의
+                      // 문구를 열었다 — 그 문구는 바로 아래 줄로 옮겼다.
                       _row(
                         context,
                         label: l10n.notice,
+                        value: '',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const NoticesScreen()),
+                        ),
+                      ),
+                      _row(
+                        context,
+                        label: l10n.disclaimerTitle,
                         value: '',
                         onTap: () => DisclaimerDialog.showAlways(context),
                       ),

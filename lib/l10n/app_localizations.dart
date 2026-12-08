@@ -2756,6 +2756,12 @@ abstract class AppLocalizations {
   /// **'물타기 · 평단가 계산기'**
   String get whatsNewAvgCalc;
 
+  /// No description provided for @noticesCurrent.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 쓰는 판'**
+  String get noticesCurrent;
+
   /// 계산기 화면 제목 · 더보기 「도구」 줄 · 첫 화면 줄. 「물타기 계산기」「평단가 계산기」 검색어를 둘 다 담는다.
   ///
   /// In ko, this message translates to:

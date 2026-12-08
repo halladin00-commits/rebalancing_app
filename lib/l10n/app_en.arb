@@ -426,7 +426,7 @@
       }
     }
   },
-  "notice": "Notice",
+  "notice": "Notices",
   "dayChange": "Day Change",
   "disclaimerAgreeCheckbox": "I have read and agree to all of the above.",
   "validationNonNegative": "Enter 0 or more",
@@ -1184,6 +1184,7 @@
   "whatsNewDismiss": "Dismiss",
   "whatsNewLabel": "New",
   "whatsNewAvgCalc": "Average cost calculator",
+  "noticesCurrent": "Your version",
   "avgCalcTitle": "Average Cost Calculator",
   "avgCalcEntry": "What if I buy more?",
   "avgCalcFirstRunDesc": "No holdings needed",
