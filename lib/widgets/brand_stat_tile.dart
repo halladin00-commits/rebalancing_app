@@ -39,7 +39,13 @@ class BrandStatTile extends StatelessWidget {
 
   /// 오름·내림 색. **넘겨받는다** — 캡처는 Provider가 없는 딴 트리에서
   /// 그려져 안에서 찾으면 릴리즈 빌드에서 회색 사각형이 저장된다.
-  final PnlColorNotifier pnlColors;
+  /// [BrandStatTile.text]에는 없다.
+  final PnlColorNotifier? pnlColors;
+
+  /// [BrandStatTile.text]의 값 · 이름표 옆 글 · 값 색.
+  final String? _value;
+  final String? _side;
+  final Color? _valueColor;
 
   const BrandStatTile({
     super.key,
@@ -47,17 +53,65 @@ class BrandStatTile extends StatelessWidget {
     required this.amount,
     required this.pct,
     required this.currency,
-    required this.pnlColors,
-  });
+    required PnlColorNotifier this.pnlColors,
+  })  : _value = null,
+        _side = null,
+        _valueColor = null;
+
+  /// 손익이 아닌 값을 **같은 모양**으로 — 평단가 계산기의 「추가 매수금액」·
+  /// 「수익률」. 글자는 부른 쪽이 만들어 넘긴다. [side]는 이름표 오른쪽
+  /// (`지금 −20.00%`), 값 색을 안 주면 흰색.
+  const BrandStatTile.text({
+    super.key,
+    required this.label,
+    required String value,
+    String? side,
+    Color? valueColor,
+  })  : amount = null,
+        pct = null,
+        currency = '',
+        pnlColors = null,
+        _value = value,
+        _side = side,
+        _valueColor = valueColor;
 
   @override
   Widget build(BuildContext context) {
+    if (_value != null) {
+      return _tile(
+        context,
+        side: _side ?? '',
+        sideColor: context.onBrandSecondary,
+        value: _value,
+        valueColor: _valueColor ?? Colors.white,
+      );
+    }
     final has = amount != null && pct != null;
     final isPos = (amount ?? 0) >= 0;
     final color = !has
         ? context.onBrandSecondary
-        : (isPos ? pnlColors.onBrandPositive : pnlColors.onBrandNegative);
+        : (isPos ? pnlColors!.onBrandPositive : pnlColors!.onBrandNegative);
     final sign = isPos ? '+' : '−';
+    return _tile(
+      context,
+      side: has ? '$sign${pct!.abs().toStringAsFixed(2)}%' : '—',
+      sideColor: color,
+      value: has ? '$sign${fmtMoney(amount!.abs(), currency)}' : '—',
+      valueColor: color,
+    );
+  }
+
+  Widget _tile(BuildContext context,
+      {required String side,
+      required Color sideColor,
+      required String value,
+      required Color valueColor}) {
+    final labelStyle = TextStyle(
+        fontSize: DS.body,
+        fontWeight: FontWeight.w600,
+        color: context.onBrandSecondary);
+    final sideStyle = TextStyle(
+        fontSize: DS.body, fontWeight: FontWeight.w600, color: sideColor);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -68,40 +122,60 @@ class BrandStatTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              // Flexible이 아니라 Expanded다 — 이름표가 남은 자리를 채워야
-              // 퍼센트가 오른쪽 끝으로 밀린다.
-              Expanded(
-                child: Text(label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: DS.body,
-                        fontWeight: FontWeight.w600,
-                        color: context.onBrandSecondary)),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                has ? '$sign${pct!.abs().toStringAsFixed(2)}%' : '—',
-                style: TextStyle(
-                    fontSize: DS.body,
-                    fontWeight: FontWeight.w600,
-                    color: color),
-              ),
-            ],
-          ),
+          if (_value == null)
+            Row(
+              children: [
+                // Flexible이 아니라 Expanded다 — 이름표가 남은 자리를 채워야
+                // 퍼센트가 오른쪽 끝으로 밀린다.
+                Expanded(
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: labelStyle),
+                ),
+                const SizedBox(width: 6),
+                Text(side, style: sideStyle),
+              ],
+            )
+          else if (side.isEmpty)
+            // 옆 글이 없으면 이름표가 줄을 다 쓴다 (`추가 매수금액`)
+            Text(label,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: labelStyle)
+          else
+            // 글자로 받는 쪽은 옆 글이 길다(`지금 −20.00%`). 좁은 폰 · 큰
+            // 글씨에서 넘치지 않게 **옆 글이 줄어든다** — 이름표는 그대로.
+            LayoutBuilder(
+              builder: (context, c) => Row(children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.62),
+                  child: Text(label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: labelStyle),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(side, maxLines: 1, style: sideStyle),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
           const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
             child: Text(
-              has ? '$sign${fmtMoney(amount!.abs(), currency)}' : '—',
+              value,
               style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
-                  color: color),
+                  color: valueColor),
             ),
           ),
         ],

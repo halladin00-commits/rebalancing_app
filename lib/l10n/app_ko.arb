@@ -1223,8 +1223,97 @@
   },
   "whatsNewDismiss": "닫기",
   "whatsNewLabel": "새 기능",
-  "whatsNewDividend": "결산에서 배당 보기",
-  "@whatsNewDividend": {
-    "description": "업데이트 뒤 자산 화면에 한 번 뜨는 한 줄 띠. 띠 전체를 누르면 연간 결산으로 간다. 한 줄에 들어가야 한다."
-  }
+  "whatsNewAvgCalc": "물타기 · 평단가 계산기",
+  "@whatsNewAvgCalc": {
+    "description": "업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠. 누르면 평단가 계산기가 열린다. 한 줄에 들어가야 한다."
+  },
+  "avgCalcTitle": "물타기 · 평단가 계산기",
+  "@avgCalcTitle": {
+    "description": "계산기 화면 제목 · 더보기 「도구」 줄 · 첫 화면 줄. 「물타기 계산기」「평단가 계산기」 검색어를 둘 다 담는다."
+  },
+  "avgCalcEntry": "더 사면 평단가는?",
+  "@avgCalcEntry": {
+    "description": "종목 화면 요약 카드 맨 아래 줄. 누르면 그 종목 숫자로 채운 계산기가 열린다."
+  },
+  "avgCalcFirstRunDesc": "등록 없이 바로 계산합니다",
+  "avgCalcModeAverage": "평단가 계산",
+  "avgCalcModeTarget": "목표 평단가",
+  "avgCalcLoadItem": "내 종목에서 불러오기",
+  "avgCalcClearItem": "불러온 종목 빼기",
+  "avgCalcSwitchCurrency": "통화 바꾸기",
+  "avgCalcHolding": "지금 보유",
+  "avgCalcHoldingHint": "처음 사는 거면 비워 두세요",
+  "avgCalcBuys": "추가 매수",
+  "avgCalcBuyPrice": "매수가",
+  "avgCalcBuyN": "{n}차 매수",
+  "@avgCalcBuyN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "avgCalcRemoveBuy": "{n}차 매수 빼기",
+  "@avgCalcRemoveBuy": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "avgCalcAddBuy": "매수 한 번 더",
+  "avgCalcAmount": "금액",
+  "avgCalcTarget": "목표",
+  "avgCalcDetails": "자세히",
+  "avgCalcFootnote": "수수료·세금은 빼고 계산합니다.",
+  "avgCalcNewAvg": "새 평단가",
+  "avgCalcBuyCost": "추가 매수금액",
+  "avgCalcReturn": "수익률",
+  "avgCalcReturnNow": "지금 {pct}",
+  "@avgCalcReturnNow": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "avgCalcAvgOfBuys": "매수 {n}건의 평균",
+  "@avgCalcAvgOfBuys": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "avgCalcNeededQty": "필요한 수량",
+  "avgCalcNeededCost": "필요 금액",
+  "avgCalcIfBuyAt": "{price}에 사면",
+  "@avgCalcIfBuyAt": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "avgCalcTotalQty": "총 수량",
+  "avgCalcTotalCost": "총 매입금액",
+  "avgCalcToBreakEven": "본전까지",
+  "avgCalcFromBuyPrice": "매수가에서",
+  "avgCalcFromLastBuy": "마지막 매수가에서",
+  "avgCalcExactQty": "딱 맞는 수량",
+  "avgCalcRoundedUp": "올려서 {shares}",
+  "@avgCalcRoundedUp": {
+    "placeholders": {
+      "shares": {
+        "type": "String"
+      }
+    }
+  },
+  "avgCalcErrHalf": "평단가·수량을 함께 넣어 주세요",
+  "avgCalcHintEmpty": "값을 넣으면 바로 계산됩니다",
+  "avgCalcErrNeedHolding": "지금 보유를 먼저 넣어 주세요",
+  "avgCalcErrTargetHigh": "목표는 평단가보다 낮아야 합니다",
+  "avgCalcErrPriceHigh": "매수가가 목표보다 낮아야 합니다",
+  "avgCalcRecord": "이대로 거래 기록",
+  "avgCalcRecorded": "거래를 기록했습니다"
 }

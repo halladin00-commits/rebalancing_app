@@ -45,6 +45,10 @@ String fmtPrice(double n, String market) {
 String fmtSigned(double n, String currency) =>
     '${n >= 0 ? '+' : ''}${fmtMoney(n, currency)}';
 
+/// 비율(0.1 = 10%)을 부호 붙인 퍼센트로. `+16.67%` · `−6.67%`
+String fmtRate(double ratio, {int digits = 2}) =>
+    '${ratio >= 0 ? '+' : minusSign}${(ratio.abs() * 100).toStringAsFixed(digits)}%';
+
 // ── 퍼센트포인트 ──
 
 /// 퍼센트포인트 단위 기호. 한국어는 `%p`, 영어권 관례는 `pp`다.

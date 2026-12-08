@@ -7,6 +7,8 @@ import '../models/portfolio.dart';
 import '../theme/design_system.dart';
 import '../utils/share_format.dart';
 import '../widgets/custom_date_picker.dart';
+import '../widgets/field_row.dart';
+import '../widgets/item_mini_card.dart';
 import '../widgets/list_card.dart';
 import '../utils/date_label.dart';
 
@@ -22,11 +24,18 @@ class TransactionFormScreen extends StatefulWidget {
   /// 수정할 거래. 없으면 새 거래.
   final StockTransaction? transaction;
 
+  /// 새 거래의 처음 값 — 평단가 계산기의 「이대로 거래 기록」이 채운다.
+  /// 없으면 수량은 비우고 단가는 현재가로 둔다. 고치기에서는 안 쓴다.
+  final double? initialQuantity;
+  final double? initialPrice;
+
   const TransactionFormScreen({
     super.key,
     required this.portfolio,
     required this.item,
     this.transaction,
+    this.initialQuantity,
+    this.initialPrice,
   });
 
   @override
@@ -46,14 +55,14 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     final t = widget.transaction;
     _isBuy = t == null || t.quantity >= 0;
     _date = t?.date ?? DateTime.now();
+    final q0 = widget.initialQuantity;
+    final p0 = widget.initialPrice ?? widget.item.currentPrice;
     _qtyCtl = TextEditingController(
-        text: t == null ? '' : formatShares(t.quantity.abs()));
+        text: t != null
+            ? formatShares(t.quantity.abs())
+            : (q0 != null && q0 > 0 ? formatShares(q0) : ''));
     _priceCtl = TextEditingController(
-        text: t == null
-            ? (widget.item.currentPrice > 0
-                ? _priceStr(widget.item.currentPrice)
-                : '')
-            : _priceStr(t.price));
+        text: t != null ? _priceStr(t.price) : (p0 > 0 ? _priceStr(p0) : ''));
     _qtyCtl.addListener(_onChanged);
     _priceCtl.addListener(_onChanged);
   }
@@ -93,16 +102,20 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
             children: [
-              _buildItemCard(context),
+              ItemMiniCard(item: item),
               const SizedBox(height: 9),
               _buildSideSegment(context),
               const SizedBox(height: 9),
               ListCard(rows: [
-                _fieldRow(context, l10n.transactionQty, _qtyCtl,
+                FieldRow(
+                    label: l10n.transactionQty,
+                    controller: _qtyCtl,
                     suffix: l10n.unitShares,
                     decimal: widget.portfolio.fractionalEnabled),
-                _fieldRow(context, l10n.transactionPrice, _priceCtl,
-                    prefix: _sym, decimal: true),
+                FieldRow(
+                    label: l10n.transactionPrice,
+                    controller: _priceCtl,
+                    prefix: _sym),
                 _dateRow(context),
                 if (widget.portfolio.commissionEnabled)
                   _feeRow(context),
@@ -232,55 +245,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     );
   }
 
-  // ── 종목 카드 ──
-
-  Widget _buildItemCard(BuildContext context) {
-    final l10n = context.l10n;
-    final item = widget.item;
-    final parts = <String>[
-      if (item.ticker.isNotEmpty) item.ticker,
-      if (item.currentPrice > 0)
-        '${l10n.currentPrice} ${_fmtMoney(item.currentPrice)}',
-      '${l10n.holdingQty} ${l10n.sharesCount(item.shares, formatShares(item.shares))}',
-    ];
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
-      decoration: BoxDecoration(
-        color: context.cardBg,
-        borderRadius: BorderRadius.circular(DS.tileRadius),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x0D16130F), blurRadius: 2, offset: Offset(0, 1)),
-        ],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          MarketChip(
-              market: item.isCash ? 'CASH' : item.market,
-              label: item.isCash ? l10n.cash : item.market),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(item.displayName(context),
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: context.textPrimary),
-                overflow: TextOverflow.ellipsis),
-          ),
-        ]),
-        const SizedBox(height: 5),
-        Text(parts.join(' · '),
-            style: TextStyle(
-                fontSize: DS.body,
-                fontWeight: FontWeight.w600,
-                color: context.textSecondary),
-            overflow: TextOverflow.ellipsis),
-      ]),
-    );
-  }
-
   // ── 매수 / 매도 ──
 
   Widget _buildSideSegment(BuildContext context) {
@@ -326,56 +290,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     );
   }
 
-  // ── 입력 행 ──
-
-  Widget _fieldRow(BuildContext context, String label,
-      TextEditingController ctl,
-      {String? prefix, String? suffix, bool decimal = true}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(children: [
-        Expanded(
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: context.textSecondary)),
-        ),
-        if (prefix != null)
-          Text(prefix,
-              style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: context.textPrimary)),
-        SizedBox(
-          width: 130,
-          child: TextField(
-            controller: ctl,
-            keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-            textAlign: TextAlign.right,
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: context.textPrimary),
-            decoration: const InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(vertical: 10),
-              hintText: '0',
-            ),
-          ),
-        ),
-        if (suffix != null) ...[
-          const SizedBox(width: 3),
-          Text(suffix,
-              style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: context.textSecondary)),
-        ],
-      ]),
-    );
-  }
+  // ── 입력 행 ── 숫자 칸은 [FieldRow] (계산기와 같이 쓴다)
 
   Widget _dateRow(BuildContext context) {
     final l10n = context.l10n;

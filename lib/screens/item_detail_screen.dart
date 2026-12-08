@@ -22,6 +22,7 @@ import '../widgets/capture_frame.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/dashed_border_box.dart';
 import '../widgets/list_card.dart';
+import 'avg_cost_calculator_screen.dart';
 import 'item_form_screen.dart';
 import 'transaction_form_screen.dart';
 import '../utils/date_label.dart';
@@ -167,7 +168,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       // 요약 카드도 화면과 같은 것을 그대로 쓴다. 비슷하게 다시 그렸다가
       // 「거래 기준」 두 줄과 비중의 `+0.13%p`가 빠진 적이 있다.
       children: [
-        _buildSummaryCard(context, pf, item),
+        _buildSummaryCard(context, pf, item, forCapture: true),
         // **거래 내역도 넣는다.** 화면에는 바로 아래 있는데 그림에만 없었다 —
         // 수량과 평단이 어디서 나온 값인지 그림만 보고는 알 수 없었다.
         // 최근 5건까지만 — 수십 건이면 그림이 한없이 길어진다.
@@ -320,7 +321,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   // ── 요약 카드 (보유 수량 · 평균 매입가 · 현재가) ──
 
   Widget _buildSummaryCard(
-      BuildContext context, Portfolio pf, PortfolioItem item) {
+      BuildContext context, Portfolio pf, PortfolioItem item,
+      {bool forCapture = false}) {
     final l10n = context.l10n;
     if (item.isCash) {
       return ListCard(rows: [
@@ -346,6 +348,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       _kv(context, l10n.currentPrice, fmtPrice(item.currentPrice, item.market)),
       if (drift != null && item.targetWeight > 0)
         _weightRow(context, drift, pf.rebalancingThreshold),
+      if (!forCapture) _calcLink(context, pf, item),
     ]);
   }
 
@@ -393,34 +396,39 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     );
   }
 
-  Widget _kv(BuildContext context, String label, String value, {String? note}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
+  Widget _kv(BuildContext context, String label, String value,
+          {String? note}) =>
+      KeyValueRow(label: label, value: value, note: note);
+
+  /// 「더 사면 평단가는?」 — 평단가 계산기를 이 종목 숫자로 채워 연다.
+  ///
+  /// 물타기를 고민하는 순간은 이 화면(평단가 · 현재가)을 보고 있을 때다.
+  /// **캡처에는 넣지 않는다** — 그림에서는 못 누른다.
+  Widget _calcLink(BuildContext context, Portfolio pf, PortfolioItem item) {
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              AvgCostCalculatorScreen(portfolioId: pf.id, itemId: item.id),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(children: [
+          Icon(Icons.calculate_outlined, size: 19, color: context.brand),
+          const SizedBox(width: 8),
           Expanded(
-            child: Text(label,
+            child: Text(context.l10n.avgCalcEntry,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.textSecondary)),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: context.brand)),
           ),
-          if (note != null) ...[
-            Text(note,
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: context.textTertiary)),
-            const SizedBox(width: 8),
-          ],
-          Text(value,
-              style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: context.textPrimary)),
-        ],
+          Icon(Icons.chevron_right, size: 18, color: context.textTertiary),
+        ]),
       ),
     );
   }

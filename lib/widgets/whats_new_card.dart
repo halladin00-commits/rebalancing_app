@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart';
-import '../services/settlement_service.dart';
 import '../theme/design_system.dart';
 
 /// 업데이트로 생긴 **큰 기능**을 첫 화면에서 한 번 알린다
@@ -22,9 +21,11 @@ import '../theme/design_system.dart';
 class WhatsNew {
   /// 지금 알리는 것. **새 기능을 알릴 때만** 바꾸고, 띠 문구도 같이 바꾼다.
   ///
-  /// `b`: 처음 만든 카드를 검토판에서 이미 본 폰에도 고친 띠가 다시 뜨게.
-  /// 스토어 사용자는 어느 쪽도 본 적이 없으니 상관없다.
-  static const current = 'dividends_2026_12b';
+  /// 2026-12-08: 배당(1.3.0)에서 평단가 계산기로 바꿨다. 한 번에 하나만
+  /// 알린다 — 1.3.0을 열어 보지 않고 다음 판으로 건너뛴 사람은 배당 띠
+  /// 대신 이것을 본다. 배당은 결산 화면에 늘 보이고, 계산기는 들어가는
+  /// 곳(종목 화면 · 더보기)을 알려 줘야 찾는다.
+  static const current = 'avg_calc_2026_12';
 
   static const _seenKey = 'whats_new_seen_v1';
 
@@ -48,11 +49,6 @@ class WhatsNew {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_seenKey, current);
   }
-
-  /// 「보러 가기」가 여는 연간 결산. 1월에는 지난해를 연다 — 새해 첫 주의
-  /// 연간 결산에는 배당이 아직 없거나 한두 건뿐이다.
-  static PeriodKey yearToShow(DateTime now) =>
-      PeriodKey(now.month == 1 ? now.year - 1 : now.year, 0);
 }
 
 /// 첫 화면의 「새 기능」 띠. 알릴 것이 없으면 [fallback]을 그린다.
@@ -131,7 +127,7 @@ class _WhatsNewCardState extends State<WhatsNewCard> {
                     alignment: Alignment.centerLeft,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(l10n.whatsNewDividend,
+                      child: Text(l10n.whatsNewAvgCalc,
                           maxLines: 1,
                           style: TextStyle(
                               fontSize: 13.5,

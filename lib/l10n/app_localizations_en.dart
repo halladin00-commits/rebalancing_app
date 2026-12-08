@@ -1628,5 +1628,140 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewLabel => 'New';
 
   @override
-  String get whatsNewDividend => 'See dividends in Returns';
+  String get whatsNewAvgCalc => 'Average cost calculator';
+
+  @override
+  String get avgCalcTitle => 'Average Cost Calculator';
+
+  @override
+  String get avgCalcEntry => 'What if I buy more?';
+
+  @override
+  String get avgCalcFirstRunDesc => 'No holdings needed';
+
+  @override
+  String get avgCalcModeAverage => 'New average';
+
+  @override
+  String get avgCalcModeTarget => 'Target average';
+
+  @override
+  String get avgCalcLoadItem => 'Load from my holdings';
+
+  @override
+  String get avgCalcClearItem => 'Remove loaded holding';
+
+  @override
+  String get avgCalcSwitchCurrency => 'Switch currency';
+
+  @override
+  String get avgCalcHolding => 'Current holding';
+
+  @override
+  String get avgCalcHoldingHint => 'Leave blank if new';
+
+  @override
+  String get avgCalcBuys => 'Additional buys';
+
+  @override
+  String get avgCalcBuyPrice => 'Buy price';
+
+  @override
+  String avgCalcBuyN(int n) {
+    return 'Buy $n';
+  }
+
+  @override
+  String avgCalcRemoveBuy(int n) {
+    return 'Remove buy $n';
+  }
+
+  @override
+  String get avgCalcAddBuy => 'Add another buy';
+
+  @override
+  String get avgCalcAmount => 'Amount';
+
+  @override
+  String get avgCalcTarget => 'Target';
+
+  @override
+  String get avgCalcDetails => 'Details';
+
+  @override
+  String get avgCalcFootnote => 'Fees and taxes are not included.';
+
+  @override
+  String get avgCalcNewAvg => 'New average';
+
+  @override
+  String get avgCalcBuyCost => 'Added cost';
+
+  @override
+  String get avgCalcReturn => 'Return';
+
+  @override
+  String avgCalcReturnNow(String pct) {
+    return 'now $pct';
+  }
+
+  @override
+  String avgCalcAvgOfBuys(int n) {
+    return 'Average of $n buys';
+  }
+
+  @override
+  String get avgCalcNeededQty => 'Shares needed';
+
+  @override
+  String get avgCalcNeededCost => 'Cost';
+
+  @override
+  String avgCalcIfBuyAt(String price) {
+    return 'buying at $price';
+  }
+
+  @override
+  String get avgCalcTotalQty => 'Total shares';
+
+  @override
+  String get avgCalcTotalCost => 'Total cost';
+
+  @override
+  String get avgCalcToBreakEven => 'To break even';
+
+  @override
+  String get avgCalcFromBuyPrice => 'from buy price';
+
+  @override
+  String get avgCalcFromLastBuy => 'from last buy';
+
+  @override
+  String get avgCalcExactQty => 'Exact shares';
+
+  @override
+  String avgCalcRoundedUp(String shares) {
+    return 'rounded up to $shares';
+  }
+
+  @override
+  String get avgCalcErrHalf => 'Enter both cost and shares';
+
+  @override
+  String get avgCalcHintEmpty => 'Results appear as you type';
+
+  @override
+  String get avgCalcErrNeedHolding => 'Enter your holding first';
+
+  @override
+  String get avgCalcErrTargetHigh => 'Target must be below average';
+
+  @override
+  String get avgCalcErrPriceHigh => 'Price must be below target';
+
+  @override
+  String get avgCalcRecord => 'Record this trade';
+
+  @override
+  String get avgCalcRecorded => 'Trade recorded';
 }

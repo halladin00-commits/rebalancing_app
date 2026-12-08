@@ -2750,11 +2750,257 @@ abstract class AppLocalizations {
   /// **'새 기능'**
   String get whatsNewLabel;
 
-  /// 업데이트 뒤 자산 화면에 한 번 뜨는 한 줄 띠. 띠 전체를 누르면 연간 결산으로 간다. 한 줄에 들어가야 한다.
+  /// 업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠. 누르면 평단가 계산기가 열린다. 한 줄에 들어가야 한다.
   ///
   /// In ko, this message translates to:
-  /// **'결산에서 배당 보기'**
-  String get whatsNewDividend;
+  /// **'물타기 · 평단가 계산기'**
+  String get whatsNewAvgCalc;
+
+  /// 계산기 화면 제목 · 더보기 「도구」 줄 · 첫 화면 줄. 「물타기 계산기」「평단가 계산기」 검색어를 둘 다 담는다.
+  ///
+  /// In ko, this message translates to:
+  /// **'물타기 · 평단가 계산기'**
+  String get avgCalcTitle;
+
+  /// 종목 화면 요약 카드 맨 아래 줄. 누르면 그 종목 숫자로 채운 계산기가 열린다.
+  ///
+  /// In ko, this message translates to:
+  /// **'더 사면 평단가는?'**
+  String get avgCalcEntry;
+
+  /// No description provided for @avgCalcFirstRunDesc.
+  ///
+  /// In ko, this message translates to:
+  /// **'등록 없이 바로 계산합니다'**
+  String get avgCalcFirstRunDesc;
+
+  /// No description provided for @avgCalcModeAverage.
+  ///
+  /// In ko, this message translates to:
+  /// **'평단가 계산'**
+  String get avgCalcModeAverage;
+
+  /// No description provided for @avgCalcModeTarget.
+  ///
+  /// In ko, this message translates to:
+  /// **'목표 평단가'**
+  String get avgCalcModeTarget;
+
+  /// No description provided for @avgCalcLoadItem.
+  ///
+  /// In ko, this message translates to:
+  /// **'내 종목에서 불러오기'**
+  String get avgCalcLoadItem;
+
+  /// No description provided for @avgCalcClearItem.
+  ///
+  /// In ko, this message translates to:
+  /// **'불러온 종목 빼기'**
+  String get avgCalcClearItem;
+
+  /// No description provided for @avgCalcSwitchCurrency.
+  ///
+  /// In ko, this message translates to:
+  /// **'통화 바꾸기'**
+  String get avgCalcSwitchCurrency;
+
+  /// No description provided for @avgCalcHolding.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 보유'**
+  String get avgCalcHolding;
+
+  /// No description provided for @avgCalcHoldingHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'처음 사는 거면 비워 두세요'**
+  String get avgCalcHoldingHint;
+
+  /// No description provided for @avgCalcBuys.
+  ///
+  /// In ko, this message translates to:
+  /// **'추가 매수'**
+  String get avgCalcBuys;
+
+  /// No description provided for @avgCalcBuyPrice.
+  ///
+  /// In ko, this message translates to:
+  /// **'매수가'**
+  String get avgCalcBuyPrice;
+
+  /// No description provided for @avgCalcBuyN.
+  ///
+  /// In ko, this message translates to:
+  /// **'{n}차 매수'**
+  String avgCalcBuyN(int n);
+
+  /// No description provided for @avgCalcRemoveBuy.
+  ///
+  /// In ko, this message translates to:
+  /// **'{n}차 매수 빼기'**
+  String avgCalcRemoveBuy(int n);
+
+  /// No description provided for @avgCalcAddBuy.
+  ///
+  /// In ko, this message translates to:
+  /// **'매수 한 번 더'**
+  String get avgCalcAddBuy;
+
+  /// No description provided for @avgCalcAmount.
+  ///
+  /// In ko, this message translates to:
+  /// **'금액'**
+  String get avgCalcAmount;
+
+  /// No description provided for @avgCalcTarget.
+  ///
+  /// In ko, this message translates to:
+  /// **'목표'**
+  String get avgCalcTarget;
+
+  /// No description provided for @avgCalcDetails.
+  ///
+  /// In ko, this message translates to:
+  /// **'자세히'**
+  String get avgCalcDetails;
+
+  /// No description provided for @avgCalcFootnote.
+  ///
+  /// In ko, this message translates to:
+  /// **'수수료·세금은 빼고 계산합니다.'**
+  String get avgCalcFootnote;
+
+  /// No description provided for @avgCalcNewAvg.
+  ///
+  /// In ko, this message translates to:
+  /// **'새 평단가'**
+  String get avgCalcNewAvg;
+
+  /// No description provided for @avgCalcBuyCost.
+  ///
+  /// In ko, this message translates to:
+  /// **'추가 매수금액'**
+  String get avgCalcBuyCost;
+
+  /// No description provided for @avgCalcReturn.
+  ///
+  /// In ko, this message translates to:
+  /// **'수익률'**
+  String get avgCalcReturn;
+
+  /// No description provided for @avgCalcReturnNow.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 {pct}'**
+  String avgCalcReturnNow(String pct);
+
+  /// No description provided for @avgCalcAvgOfBuys.
+  ///
+  /// In ko, this message translates to:
+  /// **'매수 {n}건의 평균'**
+  String avgCalcAvgOfBuys(int n);
+
+  /// No description provided for @avgCalcNeededQty.
+  ///
+  /// In ko, this message translates to:
+  /// **'필요한 수량'**
+  String get avgCalcNeededQty;
+
+  /// No description provided for @avgCalcNeededCost.
+  ///
+  /// In ko, this message translates to:
+  /// **'필요 금액'**
+  String get avgCalcNeededCost;
+
+  /// No description provided for @avgCalcIfBuyAt.
+  ///
+  /// In ko, this message translates to:
+  /// **'{price}에 사면'**
+  String avgCalcIfBuyAt(String price);
+
+  /// No description provided for @avgCalcTotalQty.
+  ///
+  /// In ko, this message translates to:
+  /// **'총 수량'**
+  String get avgCalcTotalQty;
+
+  /// No description provided for @avgCalcTotalCost.
+  ///
+  /// In ko, this message translates to:
+  /// **'총 매입금액'**
+  String get avgCalcTotalCost;
+
+  /// No description provided for @avgCalcToBreakEven.
+  ///
+  /// In ko, this message translates to:
+  /// **'본전까지'**
+  String get avgCalcToBreakEven;
+
+  /// No description provided for @avgCalcFromBuyPrice.
+  ///
+  /// In ko, this message translates to:
+  /// **'매수가에서'**
+  String get avgCalcFromBuyPrice;
+
+  /// No description provided for @avgCalcFromLastBuy.
+  ///
+  /// In ko, this message translates to:
+  /// **'마지막 매수가에서'**
+  String get avgCalcFromLastBuy;
+
+  /// No description provided for @avgCalcExactQty.
+  ///
+  /// In ko, this message translates to:
+  /// **'딱 맞는 수량'**
+  String get avgCalcExactQty;
+
+  /// No description provided for @avgCalcRoundedUp.
+  ///
+  /// In ko, this message translates to:
+  /// **'올려서 {shares}'**
+  String avgCalcRoundedUp(String shares);
+
+  /// No description provided for @avgCalcErrHalf.
+  ///
+  /// In ko, this message translates to:
+  /// **'평단가·수량을 함께 넣어 주세요'**
+  String get avgCalcErrHalf;
+
+  /// No description provided for @avgCalcHintEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'값을 넣으면 바로 계산됩니다'**
+  String get avgCalcHintEmpty;
+
+  /// No description provided for @avgCalcErrNeedHolding.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 보유를 먼저 넣어 주세요'**
+  String get avgCalcErrNeedHolding;
+
+  /// No description provided for @avgCalcErrTargetHigh.
+  ///
+  /// In ko, this message translates to:
+  /// **'목표는 평단가보다 낮아야 합니다'**
+  String get avgCalcErrTargetHigh;
+
+  /// No description provided for @avgCalcErrPriceHigh.
+  ///
+  /// In ko, this message translates to:
+  /// **'매수가가 목표보다 낮아야 합니다'**
+  String get avgCalcErrPriceHigh;
+
+  /// No description provided for @avgCalcRecord.
+  ///
+  /// In ko, this message translates to:
+  /// **'이대로 거래 기록'**
+  String get avgCalcRecord;
+
+  /// No description provided for @avgCalcRecorded.
+  ///
+  /// In ko, this message translates to:
+  /// **'거래를 기록했습니다'**
+  String get avgCalcRecorded;
 }
 
 class _AppLocalizationsDelegate

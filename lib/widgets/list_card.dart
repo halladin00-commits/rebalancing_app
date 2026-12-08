@@ -182,6 +182,70 @@ class ListRow extends StatelessWidget {
   }
 }
 
+/// 카드 안 `이름 ……… 값` 한 줄. 값 앞에 작은 꼬리표([note])를 붙일 수 있다.
+///
+///     평단가                 거래 기준   ₩21,350
+///
+/// 종목 화면 요약 카드와 평단가 계산기의 「자세히」가 같이 쓴다.
+class KeyValueRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final String? note;
+
+  /// 꼬리표를 이름 **아래 줄**에 둔다. 꼬리표가 길면(`마지막 매수가에서`)
+  /// 좁은 폰 · 큰 글씨에서 값 옆에 두면 이름이 눌려 두세 줄로 깨진다.
+  final bool noteBelow;
+
+  const KeyValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.note,
+    this.noteBelow = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final noteStyle = TextStyle(
+        fontSize: 11, fontWeight: FontWeight.w600, color: context.textTertiary);
+    final labelText = Text(label,
+        style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: context.textSecondary));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(
+            child: note != null && noteBelow
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      labelText,
+                      const SizedBox(height: 2),
+                      Text(note!, style: noteStyle),
+                    ],
+                  )
+                : labelText,
+          ),
+          if (note != null && !noteBelow) ...[
+            Text(note!, style: noteStyle),
+            const SizedBox(width: 8),
+          ],
+          Text(value,
+              style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimary)),
+        ],
+      ),
+    );
+  }
+}
+
 /// 목록 위에 붙는 섹션 제목. 좌측 제목 13/800, 우측 부가 11.5/600.
 class SectionTitle extends StatelessWidget {
   final String title;
@@ -203,13 +267,21 @@ class SectionTitle extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.2,
                   color: context.textPrimary)),
-          const Spacer(),
-          if (trailing != null)
-            Text(trailing!,
-                style: TextStyle(
-                    fontSize: DS.body,
-                    fontWeight: FontWeight.w600,
-                    color: context.textSecondary)),
+          const SizedBox(width: 8),
+          // 남은 자리를 다 쓰고 오른쪽에 붙인다. 좁은 폰 · 큰 글씨에서
+          // 부가 글이 길면(`처음 사는 거면 비워 두세요`) 넘치지 않고 줄인다.
+          Expanded(
+            child: trailing == null
+                ? const SizedBox.shrink()
+                : Text(trailing!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        fontSize: DS.body,
+                        fontWeight: FontWeight.w600,
+                        color: context.textSecondary)),
+          ),
         ],
       ),
     );

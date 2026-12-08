@@ -1554,5 +1554,140 @@ class AppLocalizationsKo extends AppLocalizations {
   String get whatsNewLabel => '새 기능';
 
   @override
-  String get whatsNewDividend => '결산에서 배당 보기';
+  String get whatsNewAvgCalc => '물타기 · 평단가 계산기';
+
+  @override
+  String get avgCalcTitle => '물타기 · 평단가 계산기';
+
+  @override
+  String get avgCalcEntry => '더 사면 평단가는?';
+
+  @override
+  String get avgCalcFirstRunDesc => '등록 없이 바로 계산합니다';
+
+  @override
+  String get avgCalcModeAverage => '평단가 계산';
+
+  @override
+  String get avgCalcModeTarget => '목표 평단가';
+
+  @override
+  String get avgCalcLoadItem => '내 종목에서 불러오기';
+
+  @override
+  String get avgCalcClearItem => '불러온 종목 빼기';
+
+  @override
+  String get avgCalcSwitchCurrency => '통화 바꾸기';
+
+  @override
+  String get avgCalcHolding => '지금 보유';
+
+  @override
+  String get avgCalcHoldingHint => '처음 사는 거면 비워 두세요';
+
+  @override
+  String get avgCalcBuys => '추가 매수';
+
+  @override
+  String get avgCalcBuyPrice => '매수가';
+
+  @override
+  String avgCalcBuyN(int n) {
+    return '$n차 매수';
+  }
+
+  @override
+  String avgCalcRemoveBuy(int n) {
+    return '$n차 매수 빼기';
+  }
+
+  @override
+  String get avgCalcAddBuy => '매수 한 번 더';
+
+  @override
+  String get avgCalcAmount => '금액';
+
+  @override
+  String get avgCalcTarget => '목표';
+
+  @override
+  String get avgCalcDetails => '자세히';
+
+  @override
+  String get avgCalcFootnote => '수수료·세금은 빼고 계산합니다.';
+
+  @override
+  String get avgCalcNewAvg => '새 평단가';
+
+  @override
+  String get avgCalcBuyCost => '추가 매수금액';
+
+  @override
+  String get avgCalcReturn => '수익률';
+
+  @override
+  String avgCalcReturnNow(String pct) {
+    return '지금 $pct';
+  }
+
+  @override
+  String avgCalcAvgOfBuys(int n) {
+    return '매수 $n건의 평균';
+  }
+
+  @override
+  String get avgCalcNeededQty => '필요한 수량';
+
+  @override
+  String get avgCalcNeededCost => '필요 금액';
+
+  @override
+  String avgCalcIfBuyAt(String price) {
+    return '$price에 사면';
+  }
+
+  @override
+  String get avgCalcTotalQty => '총 수량';
+
+  @override
+  String get avgCalcTotalCost => '총 매입금액';
+
+  @override
+  String get avgCalcToBreakEven => '본전까지';
+
+  @override
+  String get avgCalcFromBuyPrice => '매수가에서';
+
+  @override
+  String get avgCalcFromLastBuy => '마지막 매수가에서';
+
+  @override
+  String get avgCalcExactQty => '딱 맞는 수량';
+
+  @override
+  String avgCalcRoundedUp(String shares) {
+    return '올려서 $shares';
+  }
+
+  @override
+  String get avgCalcErrHalf => '평단가·수량을 함께 넣어 주세요';
+
+  @override
+  String get avgCalcHintEmpty => '값을 넣으면 바로 계산됩니다';
+
+  @override
+  String get avgCalcErrNeedHolding => '지금 보유를 먼저 넣어 주세요';
+
+  @override
+  String get avgCalcErrTargetHigh => '목표는 평단가보다 낮아야 합니다';
+
+  @override
+  String get avgCalcErrPriceHigh => '매수가가 목표보다 낮아야 합니다';
+
+  @override
+  String get avgCalcRecord => '이대로 거래 기록';
+
+  @override
+  String get avgCalcRecorded => '거래를 기록했습니다';
 }

@@ -25,6 +25,8 @@ import '../widgets/collapsing_header.dart';
 import '../widgets/sparkline_panel.dart';
 import '../services/settlement_service.dart';
 import '../widgets/dashed_border_box.dart';
+import '../widgets/list_card.dart';
+import 'avg_cost_calculator_screen.dart';
 import 'portfolio_detail_screen.dart';
 import '../utils/date_label.dart';
 
@@ -834,15 +836,8 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
     );
   }
 
-  /// 「새 기능」 카드의 「보러 가기」 — 배당이 보이는 연간 결산을 연다.
-  void _openWhatsNew() {
-    final open = widget.onOpenSettlement;
-    if (open != null) {
-      open(SettlementPeriod.yearly, WhatsNew.yearToShow(DateTime.now()));
-    } else {
-      widget.onNavigateToTab?.call(2);
-    }
-  }
+  /// 「새 기능」 띠를 누르면 — 평단가 계산기를 연다 (2026-12-08).
+  void _openWhatsNew() => _openCalculator(context);
 
   Widget _actionCard(
     BuildContext context, {
@@ -1039,6 +1034,8 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
   Widget _buildFirstRun(BuildContext context) {
     final l10n = context.l10n;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _firstRunCalc(context),
+      const SizedBox(height: 14),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
         child: Text(l10n.firstRunTitle,
@@ -1100,6 +1097,59 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
       const SizedBox(height: 14),
     ]);
   }
+
+  /// 물타기 · 평단가 계산기 (2026-12-08).
+  ///
+  /// 「물타기 계산기」로 찾아 깐 사람은 종목을 넣으러 온 게 아니다 — 첫
+  /// 화면 맨 위에서 바로 찾게 한다. 포트폴리오를 만들지 않아도 된다.
+  Widget _firstRunCalc(BuildContext context) {
+    final l10n = context.l10n;
+    return ListCard(rows: [
+      InkWell(
+        onTap: () => _openCalculator(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(children: [
+            Icon(Icons.calculate_outlined, size: 20, color: context.brand),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 좁은 폰 · 큰 글씨에서는 말줄임 대신 조금 작게
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(l10n.avgCalcTitle,
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.brand)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(l10n.avgCalcFirstRunDesc,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: DS.body,
+                          fontWeight: FontWeight.w500,
+                          color: context.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, size: 18, color: context.textTertiary),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  void _openCalculator(BuildContext context) => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AvgCostCalculatorScreen()),
+      );
 
   /// 어느 갈래를 골라도 포트폴리오부터 만들어야 한다. 만든 뒤 갈 곳만 다르다.
   void _startFirstRun(BuildContext context,

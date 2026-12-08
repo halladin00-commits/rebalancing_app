@@ -14,6 +14,7 @@ import '../theme/design_system.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/disclaimer_dialog.dart';
+import 'avg_cost_calculator_screen.dart';
 import 'notification_settings_screen.dart';
 
 /// 더보기 탭 (v23a).
@@ -144,6 +145,21 @@ class _MoreScreenState extends State<MoreScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
+
+                    // 포트폴리오가 있는 사람이 계산기를 언제든 여는 곳
+                    // (2026-12-08). 종목 화면에서 열면 그 종목 숫자가 채워진다.
+                    _group(context, _isKo ? '도구' : 'Tools', [
+                      _row(
+                        context,
+                        label: l10n.avgCalcTitle,
+                        value: '',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const AvgCostCalculatorScreen()),
+                        ),
+                      ),
+                    ]),
 
                     _group(context, _isKo ? '표시' : 'Display', [
                       _row(

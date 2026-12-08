@@ -34,3 +34,17 @@ String formatShares(double n) {
   if (s.endsWith('.')) s = s.substring(0, s.length - 1);
   return s;
 }
+
+/// [formatShares]에 천 단위 쉼표를 넣은 것. `1200` → `1,200`.
+///
+/// 평단가 계산기처럼 수량이 몇천 주까지 커지는 자리에 쓴다. 브로커 앱에
+/// 옮겨 적는 화면(리밸런싱 결과)은 [formatShares] 그대로 둔다.
+String formatSharesGrouped(double n) {
+  final s = formatShares(n);
+  final dot = s.indexOf('.');
+  final intPart = dot < 0 ? s : s.substring(0, dot);
+  final rest = dot < 0 ? '' : s.substring(dot);
+  return intPart.replaceAllMapped(
+          RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},') +
+      rest;
+}

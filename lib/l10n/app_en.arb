@@ -1183,5 +1183,88 @@
   },
   "whatsNewDismiss": "Dismiss",
   "whatsNewLabel": "New",
-  "whatsNewDividend": "See dividends in Returns"
+  "whatsNewAvgCalc": "Average cost calculator",
+  "avgCalcTitle": "Average Cost Calculator",
+  "avgCalcEntry": "What if I buy more?",
+  "avgCalcFirstRunDesc": "No holdings needed",
+  "avgCalcModeAverage": "New average",
+  "avgCalcModeTarget": "Target average",
+  "avgCalcLoadItem": "Load from my holdings",
+  "avgCalcClearItem": "Remove loaded holding",
+  "avgCalcSwitchCurrency": "Switch currency",
+  "avgCalcHolding": "Current holding",
+  "avgCalcHoldingHint": "Leave blank if new",
+  "avgCalcBuys": "Additional buys",
+  "avgCalcBuyPrice": "Buy price",
+  "avgCalcBuyN": "Buy {n}",
+  "@avgCalcBuyN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "avgCalcRemoveBuy": "Remove buy {n}",
+  "@avgCalcRemoveBuy": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "avgCalcAddBuy": "Add another buy",
+  "avgCalcAmount": "Amount",
+  "avgCalcTarget": "Target",
+  "avgCalcDetails": "Details",
+  "avgCalcFootnote": "Fees and taxes are not included.",
+  "avgCalcNewAvg": "New average",
+  "avgCalcBuyCost": "Added cost",
+  "avgCalcReturn": "Return",
+  "avgCalcReturnNow": "now {pct}",
+  "@avgCalcReturnNow": {
+    "placeholders": {
+      "pct": {
+        "type": "String"
+      }
+    }
+  },
+  "avgCalcAvgOfBuys": "Average of {n} buys",
+  "@avgCalcAvgOfBuys": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "avgCalcNeededQty": "Shares needed",
+  "avgCalcNeededCost": "Cost",
+  "avgCalcIfBuyAt": "buying at {price}",
+  "@avgCalcIfBuyAt": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "avgCalcTotalQty": "Total shares",
+  "avgCalcTotalCost": "Total cost",
+  "avgCalcToBreakEven": "To break even",
+  "avgCalcFromBuyPrice": "from buy price",
+  "avgCalcFromLastBuy": "from last buy",
+  "avgCalcExactQty": "Exact shares",
+  "avgCalcRoundedUp": "rounded up to {shares}",
+  "@avgCalcRoundedUp": {
+    "placeholders": {
+      "shares": {
+        "type": "String"
+      }
+    }
+  },
+  "avgCalcErrHalf": "Enter both cost and shares",
+  "avgCalcHintEmpty": "Results appear as you type",
+  "avgCalcErrNeedHolding": "Enter your holding first",
+  "avgCalcErrTargetHigh": "Target must be below average",
+  "avgCalcErrPriceHigh": "Price must be below target",
+  "avgCalcRecord": "Record this trade",
+  "avgCalcRecorded": "Trade recorded"
 }
