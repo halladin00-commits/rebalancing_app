@@ -18,7 +18,8 @@
 Console의 「애셋 리뷰」 화면으로는 확인할 수 없다 — 그 화면은 저장된 글자를
 그냥 텍스트로 꽂아 넣어서, 줄바꿈이 몇 개든 한 줄로 뭉쳐 보인다.
 
-쓰는 법:  python tools/check_listing.py
+쓰는 법:  python tools/check_listing.py                 (listing.md)
+          python tools/check_listing.py <원고.md>      (다음 판 초안 등)
 """
 import io
 import re
@@ -132,7 +133,7 @@ def main():
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     fails = 0
-    for path in FILES:
+    for path in sys.argv[1:] or FILES:
         print('== %s' % path)
         text = io.open(path, encoding='utf-8').read()
         for head, body in blocks(text):
