@@ -1646,10 +1646,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get avgCalcModeTarget => 'Target average';
 
   @override
-  String get avgCalcLoadItem => 'Load from my holdings';
+  String get avgCalcPickTitle => 'Pick a holding';
 
   @override
-  String get avgCalcClearItem => 'Remove loaded holding';
+  String get avgCalcPickDesc => 'Fills in its cost and shares';
+
+  @override
+  String get avgCalcNotListed => 'Not on the list?';
+
+  @override
+  String get avgCalcManual => 'Enter manually';
+
+  @override
+  String get avgCalcChangeItem => 'Change';
 
   @override
   String get avgCalcSwitchCurrency => 'Switch currency';

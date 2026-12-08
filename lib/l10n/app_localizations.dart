@@ -2786,17 +2786,35 @@ abstract class AppLocalizations {
   /// **'목표 평단가'**
   String get avgCalcModeTarget;
 
-  /// No description provided for @avgCalcLoadItem.
+  /// No description provided for @avgCalcPickTitle.
   ///
   /// In ko, this message translates to:
-  /// **'내 종목에서 불러오기'**
-  String get avgCalcLoadItem;
+  /// **'어느 종목을 계산할까요?'**
+  String get avgCalcPickTitle;
 
-  /// No description provided for @avgCalcClearItem.
+  /// No description provided for @avgCalcPickDesc.
   ///
   /// In ko, this message translates to:
-  /// **'불러온 종목 빼기'**
-  String get avgCalcClearItem;
+  /// **'고르면 평단가·수량이 채워집니다'**
+  String get avgCalcPickDesc;
+
+  /// No description provided for @avgCalcNotListed.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록에 없는 종목은'**
+  String get avgCalcNotListed;
+
+  /// No description provided for @avgCalcManual.
+  ///
+  /// In ko, this message translates to:
+  /// **'직접 입력'**
+  String get avgCalcManual;
+
+  /// No description provided for @avgCalcChangeItem.
+  ///
+  /// In ko, this message translates to:
+  /// **'바꾸기'**
+  String get avgCalcChangeItem;
 
   /// No description provided for @avgCalcSwitchCurrency.
   ///

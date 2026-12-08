@@ -202,24 +202,60 @@ void main() {
     expect(find.text('매수가가 목표보다 낮아야 합니다'), findsOneWidget);
   });
 
-  testWidgets('내 종목에서 불러오기 — 예수금은 없고, ✕로 다시 뺀다', (t) async {
-    await pump(t, const AvgCostCalculatorScreen(), items: [kodex(), cash()]);
+  group('종목 없이 열면 — 내 종목 목록부터 (2026-12-08 사용자 지적)', () {
+    testWidgets('종목이 있으면 목록이 먼저, 빈 칸은 아직 없다', (t) async {
+      await pump(t, const AvgCostCalculatorScreen(), items: [kodex(), cash()]);
 
-    await t.tap(find.text('내 종목에서 불러오기'));
-    await t.pumpAndSettle();
-    expect(find.text('예수금'), findsNothing);
-    await t.tap(find.text('KODEX 2차전지산업'));
-    await t.pumpAndSettle();
+      expect(find.text('어느 종목을 계산할까요?'), findsOneWidget);
+      expect(find.text('KODEX 2차전지산업'), findsOneWidget);
+      expect(find.text('120주 · ₩21,350'), findsOneWidget,
+          reason: '채워질 두 숫자(수량 · 평단가)를 보인다');
+      expect(find.text('예수금'), findsNothing);
+      expect(find.byType(TextField), findsNothing,
+          reason: '고르기 전에는 손으로 칠 칸을 보이지 않는다');
+    });
 
-    expect(text(t, 0), '21,350');
-    expect(text(t, 1), '120');
-    expect(find.text('내 종목에서 불러오기'), findsNothing);
+    testWidgets('고르면 그 종목으로 채운 계산기가 열리고, 「바꾸기」는 목록으로', (t) async {
+      await pump(t, const AvgCostCalculatorScreen(), items: [kodex()]);
 
-    await t.tap(find.byTooltip('불러온 종목 빼기'));
-    await t.pumpAndSettle();
-    expect(find.text('KODEX 2차전지산업'), findsNothing);
-    expect(find.text('내 종목에서 불러오기'), findsOneWidget);
-    expect(text(t, 0), '21,350', reason: '넣어 둔 숫자는 그대로');
+      await t.tap(find.text('KODEX 2차전지산업'));
+      await t.pumpAndSettle();
+      expect(text(t, 0), '21,350');
+      expect(text(t, 1), '120');
+      expect(text(t, 2), '17,080', reason: '매수가는 현재가로');
+      expect(find.byIcon(Icons.swap_horiz), findsNothing,
+          reason: '종목 통화로 묶인다');
+
+      await t.enterText(field(3), '60');
+      await t.pump();
+      expect(find.text('₩19,927'), findsOneWidget);
+      expect(find.text('이대로 거래 기록'), findsOneWidget);
+
+      await t.tap(find.text('바꾸기'));
+      await t.pumpAndSettle();
+      expect(find.text('어느 종목을 계산할까요?'), findsOneWidget);
+    });
+
+    testWidgets('목록에 없는 종목은 「직접 입력」 — 빈 계산기', (t) async {
+      await pump(t, const AvgCostCalculatorScreen(), items: [kodex()]);
+
+      // 「목록에 없는 종목은  직접 입력」 한 문장 안에 있다
+      await t.tap(find.textContaining('직접 입력'));
+      await t.pumpAndSettle();
+      expect(find.byType(TextField), findsNWidgets(4));
+      expect(text(t, 0), '');
+      expect(find.text('값을 넣으면 바로 계산됩니다'), findsOneWidget);
+      expect(find.byIcon(Icons.swap_horiz), findsOneWidget,
+          reason: '종목이 없으면 통화를 고른다');
+      expect(find.text('바꾸기'), findsNothing);
+    });
+
+    testWidgets('종목 화면에서 열면 목록을 거치지 않고 「바꾸기」도 없다', (t) async {
+      await pump(t, fromItem, items: [kodex()]);
+      expect(find.text('어느 종목을 계산할까요?'), findsNothing);
+      expect(find.text('바꾸기'), findsNothing);
+      expect(text(t, 0), '21,350');
+    });
   });
 
   testWidgets('달러로 바꾸면 소수점을 받는다', (t) async {
@@ -257,6 +293,17 @@ void main() {
       await t.enterText(field(3), '19500');
       await t.pump();
       expect(t.takeException(), isNull);
+    });
+
+    testWidgets('좁은 폰 · 큰 글씨 — 종목 목록 ($lang)', (t) async {
+      await pump(t, const AvgCostCalculatorScreen(),
+          items: [kodex()],
+          size: const Size(320, 640),
+          scale: 1.3,
+          lang: lang);
+      expect(t.takeException(), isNull);
+      final l10n = lookupAppLocalizations(Locale(lang));
+      expect(find.text(l10n.avgCalcPickTitle), findsOneWidget);
     });
   }
 

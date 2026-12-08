@@ -30,12 +30,33 @@ import 'transaction_form_screen.dart';
 ///   줄로 줄여 칸 자리를 넓힌다.
 /// - 계산은 `utils/avg_cost_calc.dart`에 있다 — 이 화면은 칸과 글자만 맡는다.
 /// - 종목이 있으면 「이대로 거래 기록」이 거래 추가 화면을 그 값으로 채워 연다.
+///
+/// ## 종목 없이 열면 — 먼저 고르게 한다 (2026-12-08 사용자 지적)
+///
+/// 처음에는 빈 계산기 위에 「내 종목에서 불러오기」 한 줄을 두었다. 폰에서
+/// 보니 그 줄이 다른 칸과 똑같이 생겨서, 앱에 이미 있는 숫자를 손으로 다시
+/// 치게 된다. 그래서 종목이 있는 사람에게는 **내 종목 목록을 먼저** 보인다
+/// ([_HoldingPicker]). 고르면 그 종목으로 채운 계산기가 **새 화면으로** 열리고,
+/// 뒤로 가면 목록이다. 목록에 없는 종목(다른 계좌 · 처음 사는 종목)은
+/// 「직접 입력」. 종목이 하나도 없으면(검색으로 막 깐 사람) 곧바로 빈 계산기다.
 class AvgCostCalculatorScreen extends StatefulWidget {
-  /// 종목 화면에서 열면 그 종목. 없으면 빈 계산기(첫 화면 · 더보기 · 새 기능 띠).
+  /// 종목 화면에서 열면 그 종목. 없으면 내 종목 목록부터(첫 화면 · 더보기 · 새 기능 띠).
   final String? portfolioId;
   final String? itemId;
 
-  const AvgCostCalculatorScreen({super.key, this.portfolioId, this.itemId});
+  /// 「직접 입력」 — 목록을 건너뛰고 빈 계산기.
+  final bool manual;
+
+  /// 목록에서 골라 들어왔다 — 종목 카드에 「바꾸기」(목록으로 돌아가기)를 단다.
+  final bool fromPicker;
+
+  const AvgCostCalculatorScreen({
+    super.key,
+    this.portfolioId,
+    this.itemId,
+    this.manual = false,
+    this.fromPicker = false,
+  });
 
   @override
   State<AvgCostCalculatorScreen> createState() =>
@@ -88,11 +109,6 @@ const int _maxBuys = 5;
 class _AvgCostCalculatorScreenState extends State<AvgCostCalculatorScreen> {
   _Mode _mode = _Mode.average;
 
-  /// 지금 숫자를 가져온 종목. 종목 화면에서 열었으면 처음부터 있고 못 뺀다.
-  String? _pfId;
-  String? _itemId;
-  bool get _fixedSource => widget.portfolioId != null;
-
   /// 종목이 없을 때만 바꿀 수 있다. 종목이 있으면 그 종목 통화다.
   String _currency = 'KRW';
   bool get _usd => _currency == 'USD';
@@ -144,8 +160,6 @@ class _AvgCostCalculatorScreenState extends State<AvgCostCalculatorScreen> {
 
   /// 종목 숫자로 채운다. 매수가 칸에는 현재가 — 「지금 사면」이 기본이다.
   void _load(Portfolio pf, PortfolioItem item) {
-    _pfId = pf.id;
-    _itemId = item.id;
     _currency = item.market == 'US' ? 'USD' : 'KRW';
     _fill(_holdAvg, item.avgPrice, money: true);
     _fill(_holdQty, item.shares, money: false);
@@ -176,23 +190,13 @@ class _AvgCostCalculatorScreenState extends State<AvgCostCalculatorScreen> {
   }
 
   (Portfolio, PortfolioItem)? _source(PortfolioProvider p) {
-    final pfId = _pfId, itemId = _itemId;
+    final pfId = widget.portfolioId, itemId = widget.itemId;
     if (pfId == null || itemId == null) return null;
     final pf = p.getPortfolio(pfId);
     final item = pf?.items.where((i) => i.id == itemId).firstOrNull;
     if (pf == null || item == null) return null;
     return (pf, item);
   }
-
-  /// 불러올 수 있는 종목 — 예수금과 다 판 종목은 뺀다.
-  List<(Portfolio, List<PortfolioItem>)> _loadable(PortfolioProvider p) => [
-        for (final pf in p.portfolios)
-          if (pf.items.any(_canLoad))
-            (pf, pf.items.where(_canLoad).toList()),
-      ];
-
-  static bool _canLoad(PortfolioItem i) =>
-      !i.isCash && i.shares > sharesEpsilon;
 
   // ── 글자 ──
 
@@ -348,6 +352,11 @@ class _AvgCostCalculatorScreenState extends State<AvgCostCalculatorScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final provider = context.watch<PortfolioProvider>();
+    // 종목 없이 열었는데 고를 종목이 있으면 — 목록부터
+    if (widget.portfolioId == null && !widget.manual) {
+      final groups = loadableHoldings(provider);
+      if (groups.isNotEmpty) return _HoldingPicker(groups: groups);
+    }
     final pnl = context.watch<PnlColorNotifier>();
     final src = _source(provider);
     final view = _mode == _Mode.average
@@ -620,77 +629,27 @@ class _AvgCostCalculatorScreenState extends State<AvgCostCalculatorScreen> {
 
   // ── 종목 ──
 
-  /// 불러온 종목 카드, 또는 「내 종목에서 불러오기」. 불러올 종목이 없으면
-  /// (처음 깐 사람) 아무것도 없다.
+  /// 이 종목 카드. 목록에서 골라 왔으면 「바꾸기」 — 목록으로 돌아간다
+  /// (뒤로 가기와 같다). 종목 화면에서 열었으면 바꿀 것이 없다.
   Widget? _buildSource(BuildContext context, PortfolioProvider provider,
       (Portfolio, PortfolioItem)? src) {
-    final l10n = context.l10n;
-    if (src != null) {
-      return ItemMiniCard(
-        item: src.$2,
-        trailing: _fixedSource
-            ? null
-            : IconButton(
-                tooltip: l10n.avgCalcClearItem,
-                icon: Icon(Icons.close, size: 20, color: context.textTertiary),
-                onPressed: () => setState(() {
-                  _pfId = null;
-                  _itemId = null;
-                }),
+    if (src == null) return null;
+    return ItemMiniCard(
+      item: src.$2,
+      trailing: widget.fromPicker
+          ? TextButton(
+              onPressed: () => Navigator.pop(context),
+              style: TextButton.styleFrom(
+                foregroundColor: context.brand,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, DS.minTouch),
               ),
-      );
-    }
-    if (_loadable(provider).isEmpty) return null;
-    return Material(
-      color: context.cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DS.tileRadius),
-        side: BorderSide(color: context.cardBorder),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _openLoader(provider),
-        child: SizedBox(
-          height: 48,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 12, 0),
-            child: Row(children: [
-              Icon(Icons.playlist_add, size: 20, color: context.brand),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(l10n.avgCalcLoadItem,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: context.brand)),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: context.textTertiary),
-            ]),
-          ),
-        ),
-      ),
+              child: Text(context.l10n.avgCalcChangeItem,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700)),
+            )
+          : null,
     );
-  }
-
-  Future<void> _openLoader(PortfolioProvider provider) async {
-    final groups = _loadable(provider);
-    final picked = await showModalBottomSheet<(String, String)>(
-      context: context,
-      backgroundColor: context.scaffoldBg,
-      useSafeArea: true,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(DS.sheetRadius)),
-      ),
-      builder: (sheetCtx) => _LoaderSheet(groups: groups),
-    );
-    if (picked == null || !mounted) return;
-    final pf = provider.getPortfolio(picked.$1);
-    final item = pf?.items.where((i) => i.id == picked.$2).firstOrNull;
-    if (pf != null && item != null) setState(() => _load(pf, item));
   }
 
   // ── 칸 ──
@@ -846,83 +805,188 @@ class _AvgCostCalculatorScreenState extends State<AvgCostCalculatorScreen> {
   }
 }
 
-/// 「내 종목에서 불러오기」 시트. 계좌가 여럿이면 계좌별로 묶는다 —
-/// 같은 종목이 두 계좌에 있을 수 있다.
-class _LoaderSheet extends StatelessWidget {
+/// 계산기에 불러올 수 있는 종목 — 예수금과 다 판 종목은 뺀다. 계좌별로 묶는다.
+List<(Portfolio, List<PortfolioItem>)> loadableHoldings(PortfolioProvider p) {
+  bool ok(PortfolioItem i) => !i.isCash && i.shares > sharesEpsilon;
+  return [
+    for (final pf in p.portfolios)
+      if (pf.items.any(ok)) (pf, pf.items.where(ok).toList()),
+  ];
+}
+
+/// 종목 없이 계산기를 열면 먼저 보이는 화면 — 「어느 종목을 계산할까요?」
+///
+/// 빈 계산기 위에 「불러오기」 한 줄을 두었더니 그 줄을 지나쳐 숫자를 손으로
+/// 쳤다(2026-12-08 사용자 지적). 종목이 있는 사람에게 맞는 길은 고르기라서
+/// 목록을 먼저 보인다. 고르면 그 종목으로 채운 계산기가 새 화면으로 열린다.
+/// 계좌가 여럿이면 계좌별로 묶는다 — 같은 종목이 두 계좌에 있을 수 있다.
+class _HoldingPicker extends StatelessWidget {
   final List<(Portfolio, List<PortfolioItem>)> groups;
 
-  const _LoaderSheet({required this.groups});
+  const _HoldingPicker({required this.groups});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return SafeArea(
-      top: false,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.75),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const SizedBox(height: 14),
-          Text(l10n.avgCalcLoadItem,
-              style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: context.textPrimary)),
-          const SizedBox(height: 10),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              children: [
-                for (final (pf, items) in groups) ...[
-                  if (groups.length > 1)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 6, 4, 7),
-                      child: Text(pf.name,
-                          style: TextStyle(
-                              fontSize: DS.groupLabel,
-                              fontWeight: FontWeight.w800,
-                              color: context.sectionLabel)),
-                    ),
-                  ListCard(rows: [
-                    for (final item in items) _row(context, pf, item),
-                  ]),
-                  const SizedBox(height: 8),
-                ],
-              ],
-            ),
+    return Scaffold(
+      backgroundColor: context.scaffoldBg,
+      bottomNavigationBar: const SafeArea(
+          top: false, child: BottomBannerAd(slot: AdSlot.work)),
+      body: Column(children: [
+        BrandHeader(
+          titleSize: 15,
+          titleWeight: FontWeight.w700,
+          leading: IconButton(
+            tooltip: l10n.a11yBack,
+            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            onPressed: () => Navigator.pop(context),
           ),
-        ]),
-      ),
+          title: l10n.avgCalcTitle,
+          childPadding: const EdgeInsets.fromLTRB(22, 2, 22, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(l10n.avgCalcPickTitle,
+                    maxLines: 1,
+                    style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: Colors.white)),
+              ),
+              const SizedBox(height: 4),
+              Text(l10n.avgCalcPickDesc,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.onBrandSecondary)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            children: [
+              // 목록에 없는 종목(다른 계좌 · 처음 사는 종목)은 손으로 —
+              // 목록이 길어도 찾게 맨 위에 둔다
+              InkWell(
+                borderRadius: BorderRadius.circular(DS.badgeRadius),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          const AvgCostCalculatorScreen(manual: true)),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: DS.minTouch),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    // 한 문장으로 묶는다 — 좁은 폰 · 큰 글씨에서는 통째로
+                    // 다음 줄로 넘어가고, 넘치지 않는다
+                    child: Row(children: [
+                      Flexible(
+                        child: Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: '${l10n.avgCalcNotListed}  '),
+                            TextSpan(
+                                text: l10n.avgCalcManual,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.brand)),
+                          ]),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.textSecondary),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right,
+                          size: 18, color: context.brand),
+                    ]),
+                  ),
+                ),
+              ),
+              for (final (pf, items) in groups) ...[
+                if (groups.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 7),
+                    child: Text(pf.name,
+                        style: TextStyle(
+                            fontSize: DS.groupLabel,
+                            fontWeight: FontWeight.w800,
+                            color: context.sectionLabel)),
+                  )
+                else
+                  const SizedBox(height: 4),
+                ListCard(rows: [
+                  for (final item in items) _row(context, pf, item),
+                ]),
+                const SizedBox(height: 6),
+              ],
+            ],
+          ),
+        ),
+      ]),
     );
   }
 
   Widget _row(BuildContext context, Portfolio pf, PortfolioItem item) {
     final l10n = context.l10n;
     return InkWell(
-      onTap: () => Navigator.pop(context, (pf.id, item.id)),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AvgCostCalculatorScreen(
+              portfolioId: pf.id, itemId: item.id, fromPicker: true),
+        ),
+      ),
+      // 이름 아래 줄에 수량 · 평단가 — 다른 종목 목록과 같은 배치다.
+      // 이름 옆에 나란히 두면 좁은 폰 · 큰 글씨에서 넘친다.
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 13),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
-          MarketChip(market: item.market, label: item.market),
-          const SizedBox(width: 8),
           Expanded(
-            child: Text(item.displayName(context),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: context.textPrimary)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  MarketChip(market: item.market, label: item.market),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(item.displayName(context),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: context.textPrimary)),
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                // 보유 수량 · 평단가 — 계산기에 채워질 두 숫자
+                Text(
+                    '${l10n.sharesCount(item.shares, formatSharesGrouped(item.shares))}'
+                    ' · ${fmtPrice(item.avgPrice, item.market)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: DS.body,
+                        fontWeight: FontWeight.w600,
+                        color: context.textSecondary)),
+              ],
+            ),
           ),
           const SizedBox(width: 8),
-          Text(
-              '${l10n.sharesCount(item.shares, formatSharesGrouped(item.shares))}'
-              ' · ${fmtPrice(item.avgPrice, item.market)}',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: context.textSecondary)),
+          Transform.translate(
+            offset: const Offset(4, 0),
+            child: Icon(Icons.chevron_right,
+                size: 18, color: context.textTertiary),
+          ),
         ]),
       ),
     );

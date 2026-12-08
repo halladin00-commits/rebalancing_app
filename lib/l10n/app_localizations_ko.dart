@@ -1572,10 +1572,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get avgCalcModeTarget => '목표 평단가';
 
   @override
-  String get avgCalcLoadItem => '내 종목에서 불러오기';
+  String get avgCalcPickTitle => '어느 종목을 계산할까요?';
 
   @override
-  String get avgCalcClearItem => '불러온 종목 빼기';
+  String get avgCalcPickDesc => '고르면 평단가·수량이 채워집니다';
+
+  @override
+  String get avgCalcNotListed => '목록에 없는 종목은';
+
+  @override
+  String get avgCalcManual => '직접 입력';
+
+  @override
+  String get avgCalcChangeItem => '바꾸기';
 
   @override
   String get avgCalcSwitchCurrency => '통화 바꾸기';
