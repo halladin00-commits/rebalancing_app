@@ -109,18 +109,53 @@ class PortfolioItem {
   /// `shares`만 덮어쓰는 네 번째 경로**가 있었고, 그래서 자료가 갈라졌다.
   ///
   /// 예수금은 건드리지 않는다 — 거래가 없고 `shares`가 곧 금액이다.
+  ///
+  /// ## 평단가는 이동평균법 (2026-12-08 사용자 확인)
+  ///
+  /// 개편 시안 v14b에서 사용자가 고른 방식이고 증권사 표기와 같다. 살 때마다
+  /// 평단을 다시 내고, 팔면 수량만 줄인다. **다 팔면 평단을 비운다** — 그
+  /// 뒤에 다시 산 것은 새로 시작한다.
+  ///
+  /// 전에는 「지금까지 산 것 전부의 평균」이라 판 몫의 옛 단가가 평균에
+  /// 계속 남았다. 100주@10,000을 전부 팔고 10주@20,000을 다시 사면
+  /// 10,909원(실제 20,000원)으로 나와, 본전인 종목이 +83%로 보였다.
+  /// 저장 형식은 그대로다 — 읽을 때마다 거래로 다시 낸다.
   void syncFromTransactions() {
     if (isCash || transactions.isEmpty) return;
-    double qty = 0, cost = 0, bought = 0;
-    for (final t in transactions) {
-      qty += t.quantity;
+    double held = 0, avg = 0;
+    for (final t in byDate(transactions)) {
       if (t.quantity > 0) {
-        cost += t.quantity * t.price;
-        bought += t.quantity;
+        // 들고 있는 게 없으면(다 팔았거나 자료가 어긋나 음수) 새로 시작
+        avg = held > _epsilon
+            ? (held * avg + t.quantity * t.price) / (held + t.quantity)
+            : t.price;
+        held += t.quantity;
+      } else {
+        held += t.quantity;
+        if (held <= _epsilon) avg = 0;
       }
     }
-    shares = qty;
-    avgPrice = bought > 0 ? cost / bought : 0;
+    // 수량은 **저장된 순서대로** 더한다 — 소수점 수량은 더하는 순서에 따라
+    // 끝자리가 달라지고, 「수량 = 거래 합」 시험이 그 순서로 잰다.
+    shares = transactions.fold(0.0, (s, t) => s + t.quantity);
+    avgPrice = avg;
+  }
+
+  /// 이보다 적게 남으면 다 판 것으로 본다 (`share_format.sharesEpsilon`과 같은 값).
+  static const double _epsilon = 0.00005;
+
+  /// 거래를 날짜순으로 — **같은 날은 넣은 순서 그대로.**
+  ///
+  /// 같은 날 사고판 순서가 이동평균 평단을 바꾼다(판 뒤에 산 것과 산 뒤에
+  /// 판 것은 다르다). Dart의 `sort`는 같은 값끼리의 순서를 지켜 주지
+  /// 않으므로(거래가 32건을 넘으면 실제로 섞인다) 원래 자리로 가른다.
+  static List<StockTransaction> byDate(List<StockTransaction> txs) {
+    final order = List<int>.generate(txs.length, (i) => i)
+      ..sort((a, b) {
+        final c = txs[a].date.compareTo(txs[b].date);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    return [for (final i in order) txs[i]];
   }
 
   factory PortfolioItem.fromJson(Map<String, dynamic> json) {

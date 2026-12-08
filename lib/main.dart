@@ -933,9 +933,10 @@ class PortfolioProvider extends ChangeNotifier {
     } else {
       txs.add(tx);
     }
-    txs.sort((a, b) => a.date.compareTo(b.date));
-    pf.items[idx] = item.copyWith(transactions: txs)
-      ..syncFromTransactions();
+    // 같은 날 거래끼리는 넣은 순서를 지킨다 — 이동평균 평단이 그 순서로 난다
+    pf.items[idx] =
+        item.copyWith(transactions: PortfolioItem.byDate(txs))
+          ..syncFromTransactions();
     await _save();
   }
 

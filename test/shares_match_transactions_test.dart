@@ -114,7 +114,7 @@ void main() {
     expectConsistent(provider, '매도를 넣은 뒤');
     expect(provider.portfolios.first.items.first.shares, 100);
 
-    // 매도는 평단을 흔들지 않는다 — 산 것만으로 낸다
+    // 매도는 평단을 흔들지 않는다 — 수량만 줄인다 (이동평균법)
     expect(provider.portfolios.first.items.first.avgPrice, 19830);
   });
 }
@@ -151,9 +151,10 @@ void _fromJsonRepairs() {
         ],
       });
       expect(item.shares, 262);
-      // 평단도 같이 어긋나 있었다 — 산 것만으로 다시 낸다
-      const cost = 89 * 20825 + 122 * 20835 + 52 * 19250;
-      expect(item.avgPrice, closeTo(cost / 263, 0.01));
+      // 평단도 같이 어긋나 있었다 — 거래로 다시 낸다 (이동평균법:
+      // 1주 판 뒤 남은 210주의 평단에 52주를 더한다)
+      const avg1 = (89 * 20825 + 122 * 20835) / 211;
+      expect(item.avgPrice, closeTo((210 * avg1 + 52 * 19250) / 262, 0.01));
     });
 
     test('예수금은 건드리지 않는다 — 거래가 없고 수량이 곧 금액이다', () {
