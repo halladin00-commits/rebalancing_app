@@ -7,6 +7,9 @@ import '../theme/design_system.dart';
 import '../utils/date_label.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/list_card.dart';
+import 'avg_cost_calculator_screen.dart';
+import 'main_shell.dart';
+import 'notification_settings_screen.dart';
 
 /// 공지사항 — 판마다 무엇이 바뀌었나 (2026-12-08 사용자 요청).
 ///
@@ -22,7 +25,12 @@ class NoticesScreen extends StatefulWidget {
   /// 시험이 원고를 바꿔 넣을 때만 쓴다.
   final Future<List<ReleaseNote>>? notes;
 
-  const NoticesScreen({super.key, this.notes});
+  /// 펼쳐서 열 판. 「새 기능」 띠가 알리는 판이다 — 기능 판을 건너뛰고 고침
+  /// 판으로 바로 온 사람은 맨 위가 고침 판이라, 그냥 열면 기능 판이 접혀
+  /// 있다. 없으면(또는 원고에 없는 판이면) 맨 위 판.
+  final String? openVersion;
+
+  const NoticesScreen({super.key, this.notes, this.openVersion});
 
   @override
   State<NoticesScreen> createState() => _NoticesScreenState();
@@ -53,13 +61,21 @@ class _NoticesScreenState extends State<NoticesScreen> {
             future: _notes,
             builder: (context, snap) {
               final notes = snap.data;
-              if (notes == null) return const SizedBox.shrink();
+              if (notes == null || notes.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              final want = widget.openVersion;
+              final open = notes.any((n) => n.version == want)
+                  ? want
+                  : notes.first.version;
               return ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                 children: [
                   for (var i = 0; i < notes.length; i++) ...[
                     if (i > 0) const SizedBox(height: DS.cardGap),
-                    _ReleaseCard(note: notes[i], initiallyOpen: i == 0),
+                    _ReleaseCard(
+                        note: notes[i],
+                        initiallyOpen: notes[i].version == open),
                   ],
                 ],
               );
@@ -154,6 +170,14 @@ class _ReleaseCardState extends State<_ReleaseCard> {
       ),
     );
 
+    // 기능으로 가는 버튼 — 펼친 카드의 **맨 위**에 둔다. 띠에서 한 단계를
+    // 더 거쳐 오는 만큼, 스크롤 없이 보여야 기능까지 가는 사람이 덜 준다.
+    final action = note.action;
+    final button = text.button;
+    final hasButton = action != null &&
+        button != null &&
+        ReleaseAction.all.contains(action);
+
     return ListCard(rows: [
       head,
       if (_open && hasBody)
@@ -162,6 +186,26 @@ class _ReleaseCardState extends State<_ReleaseCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (hasButton) ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: TextButton(
+                    onPressed: () => _run(context, action),
+                    style: TextButton.styleFrom(
+                      backgroundColor: context.brandTint,
+                      foregroundColor: context.brand,
+                      shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(DS.buttonRadius)),
+                    ),
+                    child: Text(button,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               for (final s in text.sections)
                 if (s.items.isNotEmpty) ...[
                   Text(s.name,
@@ -177,6 +221,23 @@ class _ReleaseCardState extends State<_ReleaseCard> {
           ),
         ),
     ]);
+  }
+
+  /// 버튼이 가는 곳 — [ReleaseAction].
+  void _run(BuildContext context, String action) {
+    final nav = Navigator.of(context);
+    switch (action) {
+      case ReleaseAction.notifSettings:
+        nav.push(MaterialPageRoute(
+            builder: (_) => const NotificationSettingsScreen()));
+      case ReleaseAction.avgCalc:
+        nav.push(MaterialPageRoute(
+            builder: (_) => const AvgCostCalculatorScreen()));
+      case ReleaseAction.settlement:
+        // 결산은 탭이다 — 공지사항을 닫고 셸에서 그 탭으로 옮긴다
+        nav.popUntil((r) => r.isFirst);
+        MainShell.tabRequest.value = MainShell.settlementTab;
+    }
   }
 
   Widget _bullet(BuildContext context, String item) {

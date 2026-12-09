@@ -15,9 +15,15 @@ class ReleaseNote {
   /// 출시한 달. 판 안에서도 몇 번 고쳐 올린 적이 있어(1.1.0) 날짜보다 달이 맞다.
   final DateTime month;
 
+  /// 그 판의 기능으로 가는 버튼이 하는 일 — [ReleaseAction]. 없으면 버튼 없음.
+  ///
+  /// 「새 기능」 띠를 누르면 공지사항이 그 판을 펼친 채 열리고, 이 버튼으로
+  /// 기능까지 간다(2026-12-09 사용자 제안). 띠에는 설명 자리가 없어서다.
+  final String? action;
+
   final Map<String, ReleaseText> _text;
 
-  const ReleaseNote(this.version, this.month, this._text);
+  const ReleaseNote(this.version, this.month, this._text, {this.action});
 
   /// 그 언어 원고. 없으면 영어.
   ReleaseText textFor(String lang) => _text[lang] ?? _text['en']!;
@@ -32,8 +38,23 @@ class ReleaseNote {
           if (j[lang] != null)
             lang: ReleaseText.fromJson(j[lang] as Map<String, dynamic>),
       },
+      action: j['action'] as String?,
     );
   }
+}
+
+/// 공지사항 버튼이 가는 곳. 원고(`action`)에 이 이름으로 적는다.
+abstract final class ReleaseAction {
+  /// 알림 설정 화면.
+  static const notifSettings = 'notif_settings';
+
+  /// 물타기 · 평단가 계산기.
+  static const avgCalc = 'avg_calc';
+
+  /// 결산 탭.
+  static const settlement = 'settlement';
+
+  static const all = [notifSettings, avgCalc, settlement];
 }
 
 /// 한 언어로 쓴 한 판의 내용 — 제목 한 줄과 묶음(새로워진 것 · 바뀐 것 …).
@@ -41,7 +62,11 @@ class ReleaseText {
   final String title;
   final List<ReleaseSection> sections;
 
-  const ReleaseText(this.title, this.sections);
+  /// 기능으로 가는 버튼 글자(「계산기 열기」). **Play 출시 노트에는 안 나간다**
+  /// — 스토어에는 누를 곳이 없다. `tools/release_notes.py`는 이 칸을 읽지 않는다.
+  final String? button;
+
+  const ReleaseText(this.title, this.sections, {this.button});
 
   factory ReleaseText.fromJson(Map<String, dynamic> j) => ReleaseText(
         j['title'] as String,
@@ -49,6 +74,7 @@ class ReleaseText {
           for (final s in j['sections'] as List)
             ReleaseSection.fromJson(s as Map<String, dynamic>),
         ],
+        button: j['button'] as String?,
       );
 }
 

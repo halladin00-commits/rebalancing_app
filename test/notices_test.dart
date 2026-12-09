@@ -11,6 +11,7 @@ import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/screens/notices_screen.dart';
 import 'package:rebalancing_app/services/release_notes.dart';
+import 'package:rebalancing_app/widgets/whats_new_card.dart';
 
 /// 더보기 「공지사항」 — 판마다 바뀐 것 (2026-12-08 사용자 요청).
 ///
@@ -39,6 +40,42 @@ void main() {
   }
 
   List<int> ver(String v) => v.split('.').map(int.parse).toList();
+
+  group('기능 버튼', () {
+    test('버튼은 아는 곳으로만, 두 언어 다 글자가 있다', () {
+      for (final e in raw()) {
+        final action = e['action'];
+        for (final lang in const ['ko', 'en']) {
+          final button = (e[lang] as Map<String, dynamic>)['button'];
+          if (action == null) {
+            expect(button, isNull,
+                reason: '${e['version']}: 갈 곳 없는 버튼 글자 ($lang)');
+          } else {
+            expect(ReleaseAction.all, contains(action),
+                reason: '${e['version']}: 모르는 곳 $action');
+            expect((button as String?)?.trim(), isNotEmpty,
+                reason: '${e['version']} $lang 버튼 글자가 없다');
+          }
+        }
+      }
+    });
+
+    test('「새 기능」 띠가 알리는 판이 원고에 있고 버튼이 달려 있다', () {
+      final n = notes().where((n) => n.version == WhatsNew.version);
+      expect(n, hasLength(1), reason: '띠를 눌러도 펼칠 판이 없다');
+      expect(n.first.action, isNotNull, reason: '띠에서 왔는데 기능으로 갈 버튼이 없다');
+    });
+
+    test('버튼 글자는 Play 출시 노트에 안 나간다', () {
+      for (final e in raw()) {
+        for (final lang in const ['ko', 'en']) {
+          final button = (e[lang] as Map<String, dynamic>)['button'];
+          if (button == null) continue;
+          expect(playBody(e, lang).contains(button as String), isFalse);
+        }
+      }
+    });
+  });
 
   group('원고', () {
     test('맨 위 판이 앱 판 번호와 같다 — 판을 올리면 공지도 쓴다', () {
@@ -92,7 +129,8 @@ void main() {
     Future<void> pump(WidgetTester t,
         {String lang = 'ko',
         Size size = const Size(390, 1200),
-        double scale = 1.0}) async {
+        double scale = 1.0,
+        String? openVersion}) async {
       t.view.devicePixelRatio = 1.0;
       t.view.physicalSize = size;
       addTearDown(t.view.resetPhysicalSize);
@@ -110,7 +148,8 @@ void main() {
                 .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
-          home: NoticesScreen(notes: Future.value(notes())),
+          home: NoticesScreen(
+              notes: Future.value(notes()), openVersion: openVersion),
         ),
       ));
       await t.pumpAndSettle();
@@ -137,6 +176,36 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text(latest.sections.first.items.first), findsNothing,
           reason: '펼친 것은 다시 누르면 접힌다');
+    });
+
+    testWidgets('「새 기능」 띠가 알리는 판을 펼쳐서 연다 — 맨 위가 아니어도', (t) async {
+      final all = notes();
+      final target = all[1];
+      await pump(t, openVersion: target.version);
+      expect(find.text(target.textFor('ko').sections.first.items.first),
+          findsOneWidget);
+      expect(find.text(all.first.textFor('ko').sections.first.items.first),
+          findsNothing,
+          reason: '띠가 가리킨 판만 펼친다');
+    });
+
+    testWidgets('원고에 없는 판을 가리키면 맨 위 판을 펼친다', (t) async {
+      await pump(t, openVersion: '0.0.1');
+      expect(find.text(notes().first.textFor('ko').sections.first.items.first),
+          findsOneWidget);
+    });
+
+    testWidgets('기능 버튼은 펼친 카드의 맨 위에 — 띠에서 온 사람이 스크롤 없이 본다',
+        (t) async {
+      final withButton = notes().firstWhere((n) => n.action != null);
+      await pump(t, openVersion: withButton.version);
+      final label = withButton.textFor('ko').button!;
+      expect(find.text(label), findsOneWidget);
+      final firstItem =
+          find.text(withButton.textFor('ko').sections.first.items.first);
+      expect(t.getTopLeft(find.text(label)).dy,
+          lessThan(t.getTopLeft(firstItem).dy),
+          reason: '버튼이 내용보다 위');
     });
 
     testWidgets('첫 출시처럼 내용이 없는 판은 펼치는 표시가 없다', (t) async {

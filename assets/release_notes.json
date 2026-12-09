@@ -2,8 +2,10 @@
   {
     "version": "1.4.0",
     "date": "2026-12",
+    "action": "avg_calc",
     "ko": {
       "title": "물타기 · 평단가 계산기",
+      "button": "계산기 열기",
       "sections": [
         {
           "emoji": "✨",
@@ -26,6 +28,7 @@
     },
     "en": {
       "title": "Average cost calculator",
+      "button": "Open the calculator",
       "sections": [
         {
           "emoji": "✨",
@@ -50,8 +53,10 @@
   {
     "version": "1.3.0",
     "date": "2026-12",
+    "action": "settlement",
     "ko": {
       "title": "결산에서 배당도 봅니다",
+      "button": "결산 보기",
       "sections": [
         {
           "emoji": "✨",
@@ -74,6 +79,7 @@
     },
     "en": {
       "title": "Dividends in Returns",
+      "button": "Open Returns",
       "sections": [
         {
           "emoji": "✨",

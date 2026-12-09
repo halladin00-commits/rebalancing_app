@@ -29,6 +29,13 @@ import 'more_screen.dart';
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
+  /// 결산 탭 번호.
+  static const settlementTab = 2;
+
+  /// 다른 화면이 「이 탭으로 옮겨 달라」고 할 때. 공지사항의 「결산 보기」
+  /// 버튼처럼, 탭 밖에서 열린 화면이 탭을 바꿔야 할 때 쓴다.
+  static final tabRequest = ValueNotifier<int?>(null);
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
@@ -54,6 +61,13 @@ class _MainShellState extends State<MainShell> {
         (_) => _openFromNotification(NotificationService.takePending()));
     // 떠 있는 동안 누른 경우
     NotificationService.tapped.addListener(_onNotificationTapped);
+    MainShell.tabRequest.addListener(_onTabRequest);
+  }
+
+  void _onTabRequest() {
+    final i = MainShell.tabRequest.value;
+    MainShell.tabRequest.value = null;
+    if (i != null && mounted) setState(() => _index = i);
   }
 
   void _onNotificationTapped() {
@@ -168,6 +182,7 @@ class _MainShellState extends State<MainShell> {
   @override
   void dispose() {
     NotificationService.tapped.removeListener(_onNotificationTapped);
+    MainShell.tabRequest.removeListener(_onTabRequest);
     _exitBanner?.dispose();
     super.dispose();
   }

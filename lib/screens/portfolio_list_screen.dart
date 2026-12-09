@@ -27,6 +27,7 @@ import '../services/settlement_service.dart';
 import '../widgets/dashed_border_box.dart';
 import '../widgets/list_card.dart';
 import 'avg_cost_calculator_screen.dart';
+import 'notices_screen.dart';
 import 'portfolio_detail_screen.dart';
 import '../utils/date_label.dart';
 
@@ -837,7 +838,9 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
   }
 
   /// 「새 기능」 띠를 누르면 — 평단가 계산기를 연다 (2026-12-08).
-  void _openWhatsNew() => _openCalculator(context);
+  /// 「새 기능」 띠 → 공지사항(그 판을 펼쳐서) → 카드의 버튼으로 기능.
+  void _openWhatsNew() => Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const NoticesScreen(openVersion: WhatsNew.version)));
 
   Widget _actionCard(
     BuildContext context, {
