@@ -517,6 +517,8 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
     if (!mounted) return;
     if (await NotificationPrimer.askFirst(context)) {
       await NotificationService.setUpOnFirstRun();
+      // 장 마감 · 허용 편차를 허용과 함께 켰다 — 작업을 잡는다
+      unawaited(BackgroundCheck.sync());
     }
 
     // **깔고 처음 여는 날은 앱 오프닝 광고를 띄우지 않는다.**
@@ -560,6 +562,12 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
     // 새로 깐 기기에는 「새 기능」 카드를 띄우지 않는다 — 처음 쓰는
     // 사람에게는 전부 새 기능이다. 자산 화면이 그려지기 **전에** 적어 둔다.
     await WhatsNew.markIfFreshInstall(prefs, onboardingDone: done);
+    // 장 마감 · 허용 편차 알림의 기본값(한 번만). 업데이트로 켜졌으면 작업을
+    // 잡는다 — 포트를 불러온 뒤의 맞추기가 이보다 먼저 끝났을 수 있다.
+    if (await NotificationService.applyAlertDefaults(prefs,
+        onboardingDone: done)) {
+      unawaited(BackgroundCheck.sync());
+    }
     if (mounted) setState(() => _onboardingDone = done);
   }
 

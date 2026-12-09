@@ -231,6 +231,11 @@ class NotificationService {
       final k = _settlementKey(t);
       if (!prefs.containsKey(k)) await prefs.setBool(k, granted);
     }
+    // 장 마감 · 허용 편차도 같은 규칙 — 허용하면 켠 채로 시작한다
+    // (2026-12-09 사용자 결정 「기본값 켬」). 예약은 부른 쪽이 맞춘다.
+    for (final k in _newAlertKeys) {
+      if (!prefs.containsKey(k)) await prefs.setBool(k, granted);
+    }
 
     if (prefs.getBool(_keyEnabled) == true) await _schedule(prefs);
     for (final t in settlementTypes) {
@@ -239,6 +244,42 @@ class NotificationService {
       }
     }
     return granted;
+  }
+
+  /// 장 마감(국내 · 미국)과 허용 편차 — 1.5.0에 생긴 알림.
+  static List<String> get _newAlertKeys =>
+      [_marketKey(Market.kr), _marketKey(Market.us), _keyDrift];
+
+  /// 새 알림의 기본값을 정했다는 표시. **한 번만** 정한다.
+  static const _keyAlertDefaults = 'notif_alert_defaults_v1';
+
+  /// 앱을 켤 때 부른다. 장 마감 · 허용 편차 알림의 기본값을 **한 번** 정한다
+  /// (2026-12-09 사용자와 정함). 켰으면 참 — 부른 쪽이 예약을 맞춘다.
+  ///
+  /// - **업데이트한 사람**(온보딩을 마친 기기): 앱 알림(리밸런싱 점검 ·
+  ///   결산 넷) 중 **하나라도 켜 둔 사람만** 켠다. 다 꺼 둔 사람은 알림을
+  ///   원하지 않는다고 이미 말했다 — 끈 채로 적어 둔다. 켜진 사실은 공지사항과
+  ///   「새 기능」 띠로 알린다(몰래 켜지 않는다).
+  /// - **새로 설치**: 여기서는 켜지 않는다 — 첫 실행 알림 안내에서 허용하면
+  ///   [setUpOnFirstRun]이 켠다. 리밸런싱 점검은 **매월**로 시작한다 — 문구만
+  ///   있는 매주 알림은 허용 편차 알림이 생기면 쓸모가 가장 적다(사용자 「오케이」).
+  ///   쓰던 사람의 주기는 건드리지 않는다.
+  static Future<bool> applyAlertDefaults(SharedPreferences prefs,
+      {required bool onboardingDone}) async {
+    if (prefs.getBool(_keyAlertDefaults) == true) return false;
+    await prefs.setBool(_keyAlertDefaults, true);
+    if (!onboardingDone) {
+      if (!prefs.containsKey(_keyFrequency)) {
+        await prefs.setString(_keyFrequency, 'monthly');
+      }
+      return false;
+    }
+    final anyOn = prefs.getBool(_keyEnabled) == true ||
+        settlementTypes.any((t) => prefs.getBool(_settlementKey(t)) == true);
+    for (final k in _newAlertKeys) {
+      if (!prefs.containsKey(k)) await prefs.setBool(k, anyOn);
+    }
+    return anyOn;
   }
 
   /// 시스템에서 이 앱의 알림이 켜져 있는가.

@@ -87,12 +87,12 @@ class NotificationPrimer extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              isKo ? '두 가지만 보냅니다.' : 'We send just two things.',
+              isKo ? '이럴 때만 보냅니다.' : 'Only at these moments.',
               style: TextStyle(
                   fontSize: 13, height: 1.5, color: context.textSecondary),
             ),
             const SizedBox(height: 14),
-            // 두 줄을 카드로 묶는다 — 다른 화면의 목록과 같은 결이 된다.
+            // 세 가지를 카드로 묶는다 — 다른 화면의 목록과 같은 결이 된다.
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
@@ -107,17 +107,31 @@ class NotificationPrimer extends StatelessWidget {
                   // 한 줄에 다 넣으면 좁은 폭에서 「…벌어졌는 / 지」처럼
                   // 마지막 글자만 넘어가 보기 싫다. 두 줄로 나누면 각 줄이
                   // 짧아져 어느 기기에서도 안 넘어간다.
-                  // **네 줄을 같은 꼴로 맞춘다.**
+                  // **여섯 줄을 같은 꼴로 맞춘다.**
                   //
                   // 예전에는 위가 「…벌어졌는지」(간접의문)인데 아래가
                   // 「그 기간 수익률」(명사구)이라 결이 달랐다. 「언제」 줄도
                   // 하나는 `-에`, 하나는 `-면`으로 갈려 있었다.
                   //
-                  // 이제 언제는 둘 다 `-면`, 무엇은 둘 다 `-는지`다.
-                  // 앞의 「두 가지만 보냅니다」에 그대로 이어 읽힌다.
+                  // 이제 언제는 다 `-면`, 무엇은 다 `-는지`다.
+                  // 앞의 「이럴 때만 보냅니다」에 그대로 이어 읽힌다.
+                  //
+                  // 1.5.0에 장 마감 · 허용 편차 알림이 생겼다. 새로 설치하면
+                  // 리밸런싱 점검은 매월이라, 허용 편차와 한 줄로 묶었다 —
+                  // 둘 다 비중 이야기다. 켜는 것은 빠짐없이 적는다(몰래 켜지 않는다).
                   _point(
                     context,
-                    when: isKo ? '정해 둔 날이 되면' : 'When your chosen day comes',
+                    when: isKo ? '장이 끝나면' : 'When the market closes',
+                    what: isKo
+                        ? '오늘 얼마나 오르내렸는지'
+                        : 'how your stocks moved today',
+                  ),
+                  const SizedBox(height: 12),
+                  _point(
+                    context,
+                    when: isKo
+                        ? '매달 · 허용 범위를 벗어나면'
+                        : 'Monthly, and when out of tolerance',
                     what: isKo
                         ? '비중이 얼마나 벌어졌는지'
                         : 'how far your weights drifted',

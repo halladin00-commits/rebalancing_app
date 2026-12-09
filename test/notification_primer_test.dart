@@ -53,8 +53,11 @@ void main() {
     await tester.tap(find.text('열기'));
     await tester.pumpAndSettle();
 
-    // **실제로 보내는 두 가지가 적혀야 한다.** 「유용한 소식을 보내드려요」
+    // **실제로 보내는 것이 적혀야 한다.** 「유용한 소식을 보내드려요」
     // 같은 말로는 반사적으로 거부하는 사람을 돌려세우지 못한다.
+    // 허용하면 켜지는 것은 빠짐없이 — 몰래 켜지 않는다(1.5.0).
+    expect(find.textContaining('장이 끝나면'), findsOneWidget);
+    expect(find.textContaining('허용 범위'), findsOneWidget);
     expect(find.textContaining('비중'), findsOneWidget);
     expect(find.textContaining('수익률'), findsOneWidget);
 

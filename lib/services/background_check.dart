@@ -98,8 +98,10 @@ class BackgroundCheck {
       final prefs = await SharedPreferences.getInstance();
       final pfs = portfolios ?? await StorageService.loadPortfolios();
       final now = tz.TZDateTime.now(tz.local);
+      // 휴대폰에서 알림을 꺼 뒀으면 깨워 봐야 띄울 수 없다
+      final granted = await NotificationService.isGranted();
       for (final m in Market.values) {
-        final want = wants(prefs, pfs, m);
+        final want = granted && wants(prefs, pfs, m);
         if (_synced[m] == want) continue;
         if (want) {
           await _register(m, MarketClose.next(m, now), now);
