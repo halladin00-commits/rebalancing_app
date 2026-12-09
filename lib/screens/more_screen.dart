@@ -7,6 +7,7 @@ import '../main.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/elapsed.dart';
 import '../services/consent_service.dart';
+import '../services/market_close.dart';
 import '../services/notification_service.dart';
 import '../services/review_service.dart';
 import '../services/storage_service.dart';
@@ -35,6 +36,8 @@ class _MoreScreenState extends State<MoreScreen> {
   int _notifDay = DateTime.monday;
   TimeOfDay _notifTime = const TimeOfDay(hour: 9, minute: 0);
   List<String> _settlementNotifs = const [];
+  List<Market> _markets = const [];
+  bool _driftOn = false;
   DateTime? _lastBackup;
   bool _backupLoaded = false;
 
@@ -120,8 +123,15 @@ class _MoreScreenState extends State<MoreScreen> {
     for (final t in NotificationService.settlementTypes) {
       if (await NotificationService.isSettlementEnabled(t)) types.add(t);
     }
+    final markets = <Market>[
+      for (final m in Market.values)
+        if (await NotificationService.isMarketCloseEnabled(m)) m,
+    ];
+    final drift = await NotificationService.isDriftEnabled();
     if (!mounted) return;
     setState(() {
+      _markets = markets;
+      _driftOn = drift;
       _notifEnabled = enabled;
       _notifFreq = freq;
       _notifDay = day;
@@ -190,8 +200,23 @@ class _MoreScreenState extends State<MoreScreen> {
                     ]),
 
                     _group(context, _isKo ? '결산 · 알림' : 'Returns & alerts', [
-                      // 두 행이 같은 곳을 열지만 값은 각각 보여준다 —
-                      // 목록에서 지금 어떻게 설정돼 있는지 보이는 게 요점이다
+                      // 행들이 같은 곳을 열지만 값은 각각 보여준다 —
+                      // 목록에서 지금 어떻게 설정돼 있는지 보이는 게 요점이다.
+                      // 장 마감 · 허용 편차가 위 — 알림 설정 화면과 같은 순서.
+                      _row(
+                        context,
+                        label: l10n.notifMarketRow,
+                        value: _marketSummary(),
+                        onTap: _openNotifSettings,
+                      ),
+                      _row(
+                        context,
+                        label: l10n.notifDriftRow,
+                        value: _driftOn
+                            ? (_isKo ? '켜짐' : 'On')
+                            : (_isKo ? '꺼짐' : 'Off'),
+                        onTap: _openNotifSettings,
+                      ),
                       _row(
                         context,
                         label: l10n.notifReminder,
@@ -319,6 +344,17 @@ class _MoreScreenState extends State<MoreScreen> {
     }
     final day = _notifDay.clamp(1, 28);
     return _isKo ? '매월 $day일 · $time' : 'Day $day · $time';
+  }
+
+  /// `국내 · 미국` / `국내` / `꺼짐`
+  String _marketSummary() {
+    if (_markets.isEmpty) return _isKo ? '꺼짐' : 'Off';
+    return _markets
+        .map((m) => switch (m) {
+              Market.kr => _isKo ? '국내' : 'Korea',
+              Market.us => _isKo ? '미국' : 'US',
+            })
+        .join(' · ');
   }
 
   String _settlementNotifSummary(dynamic l10n) {

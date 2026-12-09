@@ -2372,6 +2372,24 @@ abstract class AppLocalizations {
   /// **'미국장 마감 알림을 껐어요'**
   String get notifMarketUsStopped;
 
+  /// No description provided for @notifSettingsTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'알림 설정'**
+  String get notifSettingsTitle;
+
+  /// No description provided for @notifMarketRow.
+  ///
+  /// In ko, this message translates to:
+  /// **'장 마감 알림'**
+  String get notifMarketRow;
+
+  /// No description provided for @notifDriftRow.
+  ///
+  /// In ko, this message translates to:
+  /// **'허용 편차 알림'**
+  String get notifDriftRow;
+
   /// No description provided for @notifDriftSection.
   ///
   /// In ko, this message translates to:

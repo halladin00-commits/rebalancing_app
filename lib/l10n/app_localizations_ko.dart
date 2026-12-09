@@ -1309,6 +1309,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notifMarketUsStopped => '미국장 마감 알림을 껐어요';
 
   @override
+  String get notifSettingsTitle => '알림 설정';
+
+  @override
+  String get notifMarketRow => '장 마감 알림';
+
+  @override
+  String get notifDriftRow => '허용 편차 알림';
+
+  @override
   String get notifDriftSection => '허용 편차';
 
   @override

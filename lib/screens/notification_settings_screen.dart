@@ -144,7 +144,9 @@ class _NotificationSettingsScreenState
       backgroundColor: context.scaffoldBg,
       body: Column(children: [
         BrandHeader(
-          title: l10n.notifReminder,
+          // 「리밸런싱 알림」이었다 — 장 마감 · 허용 편차 · 결산까지 담으면서
+          // 그 이름으로는 이 화면을 찾지 못한다.
+          title: l10n.notifSettingsTitle,
           titleSize: 17,
           titleWeight: FontWeight.w700,
           leading: IconButton(

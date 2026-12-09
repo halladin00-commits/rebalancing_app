@@ -1338,6 +1338,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifMarketUsStopped => 'US close alerts are off';
 
   @override
+  String get notifSettingsTitle => 'Notifications';
+
+  @override
+  String get notifMarketRow => 'Market close alerts';
+
+  @override
+  String get notifDriftRow => 'Tolerance alerts';
+
+  @override
   String get notifDriftSection => 'Tolerance';
 
   @override
