@@ -907,6 +907,13 @@
   "notifDayOfMonth": "Day {day}",
   "notifDayLastDay": "Last day",
   "notifDayCapHint": "In short months like February, it arrives on that month’s last day",
+  "notifMarketSection": "Market close",
+  "notifMarketKr": "Korea close",
+  "notifMarketUs": "US close",
+  "notifMarketSubToday": "Around {time} · today's return",
+  "notifMarketSubOvernight": "Around {time} · last night's return",
+  "notifMarketKrStopped": "Korea close alerts are off",
+  "notifMarketUsStopped": "US close alerts are off",
   "@notifDayOfMonth": {
     "placeholders": {
       "day": {

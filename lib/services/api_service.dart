@@ -4,7 +4,54 @@ import 'package:http/http.dart' as http;
 class StockPriceData {
   final double currentPrice;
   final double previousClose;
-  StockPriceData({required this.currentPrice, required this.previousClose});
+
+  /// 마지막 체결 시각 (UTC). 야후가 안 주면 null.
+  final DateTime? marketTime;
+
+  /// 거래소 시간대가 UTC에서 몇 초 떨어져 있는가 — 서머타임이 반영된 값.
+  final int? gmtOffsetSeconds;
+
+  StockPriceData({
+    required this.currentPrice,
+    required this.previousClose,
+    this.marketTime,
+    this.gmtOffsetSeconds,
+  });
+
+  /// 이 시세가 **어느 날 장**의 것인가 — 거래소 날짜.
+  ///
+  /// 장이 쉬는 날에도 야후는 시세를 준다 — 마지막으로 열린 날의 값이다.
+  /// 그래서 「오늘 장」 알림은 이 날짜가 오늘 장과 같을 때만 보낸다.
+  /// 공휴일 달력 없이 쉬는 날이 가려진다.
+  DateTime? get sessionDate {
+    final t = marketTime;
+    final off = gmtOffsetSeconds;
+    if (t == null || off == null) return null;
+    final ex = t.add(Duration(seconds: off));
+    return DateTime(ex.year, ex.month, ex.day);
+  }
+
+  /// 야후 차트 응답의 `meta`를 읽는다. 현재가가 없으면 null.
+  ///
+  /// 전일 종가는 `regularMarketPreviousClose`가 비어 오면(2026-12 지금은 늘
+  /// 비어 온다) `chartPreviousClose` — `range=1d`면 직전 거래일 종가다.
+  static StockPriceData? fromChartMeta(Map<String, dynamic>? meta) {
+    final price = meta?['regularMarketPrice'];
+    if (price is! num) return null;
+    final prev = meta?['regularMarketPreviousClose'] ??
+        meta?['chartPreviousClose'] ??
+        0;
+    final t = meta?['regularMarketTime'];
+    final off = meta?['gmtoffset'];
+    return StockPriceData(
+      currentPrice: price.toDouble(),
+      previousClose: (prev as num).toDouble(),
+      marketTime: t is num
+          ? DateTime.fromMillisecondsSinceEpoch(t.toInt() * 1000, isUtc: true)
+          : null,
+      gmtOffsetSeconds: off is num ? off.toInt() : null,
+    );
+  }
 }
 
 class ApiService {
@@ -61,6 +108,12 @@ class ApiService {
         if (kospiResult.ok) return kospiResult;
 
         final kosdaqResult = await _fetchYahoo('$cleanTicker.KQ');
+        // 코스피 쪽이 **연결 문제**로 실패했으면 코스닥의 「없음」을 믿지
+        // 않는다 — 코스피 종목인데 잠깐 끊긴 것일 수 있다. 「없음」으로
+        // 넘기면 뒤에서 도는 장 마감 알림이 그 종목을 영영 빼고 계산한다.
+        if (!kosdaqResult.ok && kospiResult.kind == ApiErrorKind.network) {
+          return kospiResult;
+        }
         return kosdaqResult;
       } else {
         return await _fetchYahoo(ticker);
@@ -204,24 +257,22 @@ class ApiService {
           )
           .timeout(const Duration(seconds: 10));
 
+      // 404는 야후가 「그런 종목 없음」이라고 답한 것이다 — 연결 문제가 아니다.
+      // 다시 해도 소용없으니 「시세 없음」으로 가른다.
+      if (response.statusCode == 404) {
+        return ApiResult.error('HTTP 404', ApiErrorKind.noData);
+      }
       if (response.statusCode != 200) {
         return ApiResult.error('HTTP ${response.statusCode}', ApiErrorKind.network);
       }
 
       final data = json.decode(response.body);
-      final meta = data['chart']?['result']?[0]?['meta'];
-      final price = meta?['regularMarketPrice'];
-
-      if (price == null) {
+      final parsed = StockPriceData.fromChartMeta(
+          data['chart']?['result']?[0]?['meta'] as Map<String, dynamic>?);
+      if (parsed == null) {
         return ApiResult.error('가격 데이터 없음', ApiErrorKind.noData);
       }
-
-      final prevClose = meta?['regularMarketPreviousClose'] ?? meta?['chartPreviousClose'] ?? 0;
-
-      return ApiResult.success(StockPriceData(
-        currentPrice: (price as num).toDouble(),
-        previousClose: (prevClose as num).toDouble(),
-      ));
+      return ApiResult.success(parsed);
     } catch (e) {
       return ApiResult.error('$symbol: $e', ApiErrorKind.network);
     }

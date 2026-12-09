@@ -4,6 +4,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ad_service.dart';
+import 'notification_service.dart';
 
 /// 앱을 켤 때 한 번 뜨는 전면 광고.
 ///
@@ -172,7 +173,15 @@ class FullScreenAds {
 
       // 새 세션으로 보므로 「이번에 이미 띄웠다」를 푼다.
       _shownThisLaunch = false;
-      unawaited(showWhenReady());
+      // **잠깐 기다렸다 띄운다.** 알림의 「그만 받기」로 돌아온 것이면 그
+      // 소식이 앞으로 나왔다는 소식보다 조금 늦게 온다 — 바로 띄우면 알림을
+      // 끄러 온 사람에게 광고가 먼저 뜬다([showIfReady]가 거른다).
+      // 그 사이 화면을 만졌으면 하던 일을 끊지 않는다.
+      _touched = false;
+      unawaited(Future.delayed(const Duration(milliseconds: 700), () {
+        if (_touched) return null;
+        return showWhenReady();
+      }));
     });
   }
 
@@ -217,6 +226,9 @@ class FullScreenAds {
     // **여기서도 한 번 더 본다.** 받아 오는 사이에 한도가 찼을 수 있고,
     // 이 함수는 [showWhenReady]를 거치지 않고 불리기도 한다.
     if (!_quotaLeft) return;
+    // 알림의 「그만 받기」로 열렸다 — 알림을 끄러 온 사람 앞에 전면 광고를
+    // 내밀지 않는다 (2026-12-09 사용자 결정). 광고는 받아 둔 채 다음에 쓴다.
+    if (NotificationService.stoppedRecently) return;
     _cached = null;
     _showing = true;
     _shownThisLaunch = true;

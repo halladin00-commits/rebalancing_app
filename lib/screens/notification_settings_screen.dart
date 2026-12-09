@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import '../main.dart';
+import '../services/background_check.dart';
+import '../services/market_close.dart';
 import '../services/notification_service.dart';
 import '../theme/design_system.dart';
 import '../widgets/brand_header.dart';
@@ -14,7 +18,12 @@ import '../widgets/time_wheel_sheet.dart';
 /// 다이얼로그**를 열었고, 그 다이얼로그에는 결산 항목이 아예 없었다.
 /// 즉 결산 알림은 값만 읽히고 켜고 끌 방법이 없었다. 한 화면으로 합친다.
 class NotificationSettingsScreen extends StatefulWidget {
-  const NotificationSettingsScreen({super.key});
+  /// 열자마자 아래에 띄울 한 줄. 알림의 「그만 받기」로 들어왔을 때
+  /// 「…알림을 껐어요」를 보여 준다 — 무엇이 꺼졌는지 바로 보이고, 잘못
+  /// 눌렀으면 그 자리에서 다시 켠다.
+  final String? notice;
+
+  const NotificationSettingsScreen({super.key, this.notice});
 
   @override
   State<NotificationSettingsScreen> createState() =>
@@ -33,6 +42,7 @@ class _NotificationSettingsScreenState
   int _monthDay = 1;
   TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
   final _settlement = <String, bool>{};
+  final _market = <Market, bool>{};
 
   /// 시스템에서 이 앱의 알림이 켜져 있는가. 앱 안의 스위치와 별개다.
   bool _granted = true;
@@ -41,9 +51,20 @@ class _NotificationSettingsScreenState
   void initState() {
     super.initState();
     _load();
+    final notice = widget.notice;
+    if (notice != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notice)));
+      });
+    }
   }
 
   Future<void> _load() async {
+    for (final m in Market.values) {
+      _market[m] = await NotificationService.isMarketCloseEnabled(m);
+    }
     final on = await NotificationService.isEnabled();
     final freq = await NotificationService.getFrequency();
     final day = await NotificationService.getDay();
@@ -141,6 +162,24 @@ class _NotificationSettingsScreenState
                       _permissionBanner(context),
                       const SizedBox(height: 14),
                     ],
+                    // 장 마감이 맨 위다 — 날마다 숫자를 주는 알림이라 가장
+                    // 자주 만나고, 끄러 오는 사람도 여기를 찾는다.
+                    SectionTitle(title: l10n.notifMarketSection),
+                    const SizedBox(height: DS.cardGap),
+                    ListCard(rows: [
+                      for (final m in Market.values)
+                        _toggleRow(
+                          context,
+                          title: m == Market.kr
+                              ? l10n.notifMarketKr
+                              : l10n.notifMarketUs,
+                          sub: _marketSub(context, m),
+                          value: _market[m] ?? false,
+                          onChanged: (v) => _setMarket(m, v),
+                        ),
+                    ]),
+                    const SizedBox(height: 18),
+
                     SectionTitle(title: l10n.notifRebalanceSection),
                     const SizedBox(height: DS.cardGap),
                     ListCard(rows: [
@@ -388,6 +427,35 @@ class _NotificationSettingsScreenState
     final d = DateTime(2026, 1, 4 + weekday);
     final locale = Localizations.localeOf(context).toLanguageTag();
     return DateFormat.EEEE(locale).format(d);
+  }
+
+  Future<void> _setMarket(Market m, bool v) async {
+    if (v && !await _ensurePermission()) return;
+    await NotificationService.setMarketClose(m, v);
+    if (!mounted) return;
+    setState(() => _market[m] = v);
+    await BackgroundCheck.sync(context.read<PortfolioProvider>().portfolios);
+  }
+
+  /// `오후 4:00쯤 · 오늘 수익률` — 이 폰 시간대에서 언제 오는지.
+  ///
+  /// 한국에서 미국장은 다음 날 아침에 온다. 그때는 「오늘」이 아니라 간밤의
+  /// 장이다 — 알림 시각과 장 날짜가 다른 날이면 그렇게 적는다.
+  String? _marketSub(BuildContext context, Market m) {
+    try {
+      final slot = MarketClose.next(m, tz.TZDateTime.now(tz.local));
+      final time = MaterialLocalizations.of(context)
+          .formatTimeOfDay(TimeOfDay.fromDateTime(slot.at));
+      final s = slot.session;
+      final sameDay = slot.at.year == s.year &&
+          slot.at.month == s.month &&
+          slot.at.day == s.day;
+      return sameDay
+          ? context.l10n.notifMarketSubToday(time)
+          : context.l10n.notifMarketSubOvernight(time);
+    } catch (_) {
+      return null; // 시간대를 아직 못 읽었다 — 시각 없이 스위치만
+    }
   }
 
   Future<void> _setSettlement(String type, bool v) async {

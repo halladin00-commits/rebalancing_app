@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -5,9 +7,12 @@ import 'package:provider/provider.dart';
 import '../main.dart';
 import '../l10n/app_localizations.dart';
 import '../services/ad_service.dart';
+import '../services/background_check.dart';
 import '../services/consent_service.dart';
+import '../services/market_close.dart';
 import '../services/settlement_service.dart';
 import '../services/notification_service.dart';
+import 'notification_settings_screen.dart';
 import '../theme/design_system.dart';
 import '../widgets/bottom_banner_ad.dart';
 import 'portfolio_list_screen.dart';
@@ -62,6 +67,16 @@ class _MainShellState extends State<MainShell> {
   void _openFromNotification(String? payload) {
     if (payload == null || !mounted) return;
 
+    if (payload.startsWith(NotificationService.payloadStopPrefix)) {
+      unawaited(_stopFromNotification(
+          payload.substring(NotificationService.payloadStopPrefix.length)));
+      return;
+    }
+    // 장 마감 알림 — 자산 탭. 앱을 켜면 시세를 새로 받아 전일대비가 보인다.
+    if (NotificationService.marketOfPayload(payload) != null) {
+      setState(() => _index = 0);
+      return;
+    }
     if (payload == NotificationService.payloadRebalance) {
       setState(() => _index = 1);
       return;
@@ -89,6 +104,25 @@ class _MainShellState extends State<MainShell> {
       _jump = SettlementJump(period: period, key: key, nonce: ++_jumpSeq);
       _index = 2;
     });
+  }
+
+  /// 알림의 「그만 받기」 — **그 알림만** 끄고, 꺼진 것을 알림 설정 화면에서
+  /// 보여 준다(2026-12-09 사용자 결정). [target]은 원래 알림의 payload.
+  Future<void> _stopFromNotification(String target) async {
+    final m = NotificationService.marketOfPayload(target);
+    if (m == null) return;
+    final provider = context.read<PortfolioProvider>();
+    await NotificationService.setMarketClose(m, false);
+    await BackgroundCheck.sync(provider.portfolios);
+    if (!mounted) return;
+    final l10n = context.l10n;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => NotificationSettingsScreen(
+        notice: m == Market.kr
+            ? l10n.notifMarketKrStopped
+            : l10n.notifMarketUsStopped,
+      ),
+    ));
   }
 
   Future<void> _loadExitAd() async {

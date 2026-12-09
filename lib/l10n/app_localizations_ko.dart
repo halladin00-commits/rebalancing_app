@@ -1284,6 +1284,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notifDayCapHint => '2월처럼 짧은 달에는 그 달의 마지막 날에 알려드립니다';
 
   @override
+  String get notifMarketSection => '장 마감';
+
+  @override
+  String get notifMarketKr => '국내장 마감';
+
+  @override
+  String get notifMarketUs => '미국장 마감';
+
+  @override
+  String notifMarketSubToday(String time) {
+    return '$time쯤 · 오늘 수익률';
+  }
+
+  @override
+  String notifMarketSubOvernight(String time) {
+    return '$time쯤 · 간밤 수익률';
+  }
+
+  @override
+  String get notifMarketKrStopped => '국내장 마감 알림을 껐어요';
+
+  @override
+  String get notifMarketUsStopped => '미국장 마감 알림을 껐어요';
+
+  @override
   String captureTruncated(int count) {
     return '…외 $count건은 앱에서 보세요';
   }

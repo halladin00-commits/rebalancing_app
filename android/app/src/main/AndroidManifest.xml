@@ -1,8 +1,17 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 장 마감 알림의 뒤에서 도는 작업(workmanager)이 「포그라운드 서비스」 권한
+         두 개를 붙여 온다. 그건 몇 분씩 걸리는 긴 작업용이고, 우리 작업은 시세만
+         받고 몇 초 안에 끝난다 — 쓰지 않는 권한은 빼서 Play 권한 목록을 늘리지
+         않는다. 긴 작업(expedited·foregroundServiceConfig)을 쓰게 되면 되살릴 것. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
+        tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE"
+        tools:node="remove"/>
     <!-- 화면을 세로로 고정하면 Play가 「세로 화면 필수」로 읽어 태블릿·크롬북 등에서
          설치를 막는다. 세로 고정은 유지하되 필수 조건은 아니라고 밝힌다. -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false"/>

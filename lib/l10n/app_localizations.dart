@@ -2330,6 +2330,48 @@ abstract class AppLocalizations {
   /// **'2월처럼 짧은 달에는 그 달의 마지막 날에 알려드립니다'**
   String get notifDayCapHint;
 
+  /// No description provided for @notifMarketSection.
+  ///
+  /// In ko, this message translates to:
+  /// **'장 마감'**
+  String get notifMarketSection;
+
+  /// No description provided for @notifMarketKr.
+  ///
+  /// In ko, this message translates to:
+  /// **'국내장 마감'**
+  String get notifMarketKr;
+
+  /// No description provided for @notifMarketUs.
+  ///
+  /// In ko, this message translates to:
+  /// **'미국장 마감'**
+  String get notifMarketUs;
+
+  /// No description provided for @notifMarketSubToday.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time}쯤 · 오늘 수익률'**
+  String notifMarketSubToday(String time);
+
+  /// No description provided for @notifMarketSubOvernight.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time}쯤 · 간밤 수익률'**
+  String notifMarketSubOvernight(String time);
+
+  /// No description provided for @notifMarketKrStopped.
+  ///
+  /// In ko, this message translates to:
+  /// **'국내장 마감 알림을 껐어요'**
+  String get notifMarketKrStopped;
+
+  /// No description provided for @notifMarketUsStopped.
+  ///
+  /// In ko, this message translates to:
+  /// **'미국장 마감 알림을 껐어요'**
+  String get notifMarketUsStopped;
+
   /// 캡처가 목록을 잘랐을 때. 잘린 줄 없이 두면 그림이 전부인 줄 안다.
   ///
   /// In ko, this message translates to:

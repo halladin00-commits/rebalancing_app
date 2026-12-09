@@ -1313,6 +1313,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'In short months like February, it arrives on that month’s last day';
 
   @override
+  String get notifMarketSection => 'Market close';
+
+  @override
+  String get notifMarketKr => 'Korea close';
+
+  @override
+  String get notifMarketUs => 'US close';
+
+  @override
+  String notifMarketSubToday(String time) {
+    return 'Around $time · today\'s return';
+  }
+
+  @override
+  String notifMarketSubOvernight(String time) {
+    return 'Around $time · last night\'s return';
+  }
+
+  @override
+  String get notifMarketKrStopped => 'Korea close alerts are off';
+
+  @override
+  String get notifMarketUsStopped => 'US close alerts are off';
+
+  @override
   String captureTruncated(int count) {
     return '…and $count more in the app';
   }

@@ -1,10 +1,13 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
-import 'package:timezone/data/latest_all.dart' as tz_data;
+import '../utils/date_label.dart';
+import '../utils/local_time.dart';
+import 'market_close.dart';
 
 class NotificationService {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -71,21 +74,40 @@ class NotificationService {
   /// 더 이상 창을 띄우지 않아서, 직접 보내주는 수밖에 없다.
   static const _channel = MethodChannel('com.xaxavoo.rebalancing/settings');
 
-  static Future<void> initialize() async {
-    tz_data.initializeTimeZones();
-    final localTimezone = await FlutterTimezone.getLocalTimezone();
-    tz.setLocalLocation(tz.getLocation(localTimezone.identifier));
-    const settings = InitializationSettings(
-      // 상태바 아이콘은 **알파만** 쓴다. 컬러 런처 아이콘을 그대로 넘기면
-      // 안드로이드 5 이상에서 실루엣만 남아 **흰 덩어리**로 뭉갠다 —
-      // 지금까지 알림에 정체 모를 흰 동그라미가 뜨던 이유다.
-      android: AndroidInitializationSettings('@drawable/ic_stat_notify'),
-    );
+  static const _settings = InitializationSettings(
+    // 상태바 아이콘은 **알파만** 쓴다. 컬러 런처 아이콘을 그대로 넘기면
+    // 안드로이드 5 이상에서 실루엣만 남아 **흰 덩어리**로 뭉갠다 —
+    // 지금까지 알림에 정체 모를 흰 동그라미가 뜨던 이유다.
+    android: AndroidInitializationSettings('@drawable/ic_stat_notify'),
+  );
+
+  /// 준비는 이 isolate에서 **한 번만.** 먼저 부른 쪽이 정한다.
+  ///
+  /// 앱에서는 [initialize]가 먼저 불려 눌렀을 때의 길까지 단다. 뒤에서 도는
+  /// 작업은 앱과 같은 곳에서 돌 때도 있는데(앱이 떠 있으면), 그때
+  /// [ensureReady]가 다시 준비하면 **눌렀을 때의 길이 지워진다** — 그래서
+  /// 이미 시작한 준비를 기다리기만 한다.
+  static Future<void>? _ready;
+
+  static Future<void> initialize() => _ready ??= _initialize();
+
+  /// 뒤에서 도는 작업이 알림을 띄우기 전에 부른다. 눌렀을 때의 길은 달지
+  /// 않는다 — 누르면 앱이 열리고, 앱의 [initialize]가 받는다.
+  static Future<void> ensureReady() => _ready ??= _initializeBare();
+
+  static Future<void> _initializeBare() async {
+    await LocalTime.ensure();
+    await _plugin.initialize(_settings);
+  }
+
+  static Future<void> _initialize() async {
+    await LocalTime.ensure();
     await _plugin.initialize(
-      settings,
+      _settings,
       onDidReceiveNotificationResponse: (resp) {
-        _pending = resp.payload;
-        tapped.value = resp.payload;
+        final route = _routeOf(resp);
+        _pending = route;
+        tapped.value = route;
       },
     );
 
@@ -93,7 +115,8 @@ class NotificationService {
     // 그때는 여기서 읽어 둬야 눌러서 들어온 사실이 사라지지 않는다.
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp ?? false) {
-      _pending = launch!.notificationResponse?.payload;
+      final resp = launch!.notificationResponse;
+      _pending = resp == null ? null : _routeOf(resp);
     }
 
     final prefs = await SharedPreferences.getInstance();
@@ -124,7 +147,52 @@ class NotificationService {
   /// 결산 알림. `settlement:weekly` 처럼 종류를 붙인다.
   static const payloadSettlementPrefix = 'settlement:';
 
+  /// 장 마감 알림. `market_close:kr` 처럼 시장을 붙인다.
+  static const payloadMarketPrefix = 'market_close:';
+
+  /// 「그만 받기」 버튼.
+  ///
+  /// 누르면 **앱이 열리고** 알림 설정 화면에서 그 스위치가 꺼진 것을 보여
+  /// 준다(2026-12-09 사용자 결정). 조용히 끄면 잘못 눌렀을 때 어디서 다시
+  /// 켜는지 모른다. 버튼을 두는 이유는 그 알림 하나 때문에 앱 알림을
+  /// 통째로 꺼 버리는 것을 막기 위해서다.
+  static const actionStop = 'stop';
+
+  /// 「그만 받기」로 들어온 길. 뒤에 원래 알림의 payload가 붙는다 —
+  /// `stop:market_close:kr`.
+  static const payloadStopPrefix = 'stop:';
+
   static String? _pending;
+
+  static DateTime? _stopTappedAt;
+
+  /// 방금 「그만 받기」로 앱이 열렸는가. **이때는 앱 오프닝 광고를 띄우지
+  /// 않는다** — 알림을 끄러 온 사람 앞에 전면 광고를 내밀지 않는다.
+  static bool get stoppedRecently {
+    final at = _stopTappedAt;
+    return at != null &&
+        DateTime.now().difference(at) < const Duration(minutes: 1);
+  }
+
+  /// 눌린 것이 알림 본문인지 「그만 받기」인지 가려 셸이 갈 길로 바꾼다.
+  static String? _routeOf(NotificationResponse resp) {
+    final payload = resp.payload;
+    if (resp.actionId == actionStop && payload != null) {
+      _stopTappedAt = DateTime.now();
+      return '$payloadStopPrefix$payload';
+    }
+    return payload;
+  }
+
+  /// `market_close:kr` → [Market.kr]. 장 마감 알림이 아니면 null.
+  static Market? marketOfPayload(String payload) {
+    if (!payload.startsWith(payloadMarketPrefix)) return null;
+    final name = payload.substring(payloadMarketPrefix.length);
+    for (final m in Market.values) {
+      if (m.name == name) return m;
+    }
+    return null;
+  }
 
   /// 앱이 떠 있을 때 누른 경우. 셸이 듣고 있다가 옮겨 간다.
   static final ValueNotifier<String?> tapped = ValueNotifier<String?>(null);
@@ -253,7 +321,7 @@ class NotificationService {
     final day    = prefs.getInt(_keyDay) ?? DateTime.monday;
     final hour   = prefs.getInt(_keyHour) ?? 9;
     final minute = prefs.getInt(_keyMinute) ?? 0;
-    final isKo   = (prefs.getString('locale') ?? 'ko') == 'ko';
+    final isKo   = NotificationService.isKo(prefs);
 
     await _cancelRebalance();
 
@@ -377,7 +445,7 @@ class NotificationService {
 
   static Future<void> _scheduleSettlement(
       String type, SharedPreferences prefs) async {
-    final isKo = (prefs.getString('locale') ?? 'ko') == 'ko';
+    final isKo = NotificationService.isKo(prefs);
     const h = settlementHour;
     const m = settlementMinute;
 
@@ -461,6 +529,94 @@ class NotificationService {
           matchDateTimeComponents: DateTimeComponents.dateAndTime,
         );
     }
+  }
+
+  // ── 장 마감 알림 (2026-12-09 사용자와 정함) ──
+  //
+  // 예약해 두는 알림이 아니다. 장이 끝난 뒤 뒤에서 도는 작업
+  // (`BackgroundCheck`)이 시세를 받아 숫자를 넣어 **그 자리에서** 띄운다.
+
+  static const _marketChannelId = 'market_close';
+  static const _marketChannelName = 'Market Close';
+
+  static String _marketKey(Market m) => 'notif_market_close_${m.name}';
+
+  /// 시장마다 한 자리 — 새 알림이 어제 것을 덮는다. 알림창에 날마다 쌓이지 않는다.
+  static int _marketNotifId(Market m) => m == Market.kr ? 3001 : 3002;
+
+  static bool marketCloseOn(SharedPreferences prefs, Market m) =>
+      prefs.getBool(_marketKey(m)) ?? false;
+
+  static Future<bool> isMarketCloseEnabled(Market m) async =>
+      marketCloseOn(await SharedPreferences.getInstance(), m);
+
+  /// 켜고 끄기만 한다. 뒤에서 도는 작업의 예약은 `BackgroundCheck.sync`가
+  /// 맞춘다 — 그 시장 종목이 있는지까지 봐야 해서다.
+  static Future<void> setMarketClose(Market m, bool on) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_marketKey(m), on);
+    if (!on) await _plugin.cancel(_marketNotifId(m));
+  }
+
+  /// 장 마감 알림을 띄운다. 금액은 넣지 않는다 — 잠금화면은 남도 본다.
+  ///
+  /// 본문에 **장 날짜**를 넣는다. 한국에서 미국장은 다음 날 아침에 오므로
+  /// 「오늘」이라고 쓰면 틀린다.
+  static Future<void> showMarketClose(Market m, MarketDay day,
+      {required bool isKo}) async {
+    await ensureReady();
+    final pct = MarketClose.pctText(day.pct);
+    final kr = m == Market.kr;
+    final date = marketDateText(day.session, isKo: isKo);
+    final title = isKo
+        ? '${kr ? '국내장' : '미국장'} 마감 $pct'
+        : '${kr ? 'Korea' : 'US'} close $pct';
+    final body = isKo
+        ? '$date · 내 ${kr ? '국내' : '미국'} 종목 전체'
+        : '$date · all your ${kr ? 'Korean' : 'US'} stocks';
+    await _plugin.show(
+      _marketNotifId(m),
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _marketChannelId,
+          _marketChannelName,
+          channelDescription:
+              isKo ? '장이 끝나면 그날 수익률' : 'Daily return after the close',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          actions: [
+            AndroidNotificationAction(
+              actionStop,
+              isKo ? '그만 받기' : 'Stop these',
+              showsUserInterface: true,
+            ),
+          ],
+        ),
+      ),
+      payload: '$payloadMarketPrefix${m.name}',
+    );
+  }
+
+  /// `12.09(화)` / `Dec 9 (Tue)` — 앱의 날짜 표기(`fmtMonthDay`)에 요일을 붙인다.
+  static String marketDateText(DateTime d, {required bool isKo}) {
+    const ko = ['월', '화', '수', '목', '금', '토', '일'];
+    const en = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final md = fmtMonthDay(d, isKo ? 'ko' : 'en');
+    return isKo ? '$md(${ko[d.weekday - 1]})' : '$md (${en[d.weekday - 1]})';
+  }
+
+  /// 알림을 어느 말로 쓸지 — **앱 화면과 같은 규칙**(`LocaleProvider`).
+  ///
+  /// 고른 언어가 있으면 그것, 없으면 폰 언어. 예전에는 「없으면 한국어」라서
+  /// 언어를 바꾼 적 없는 영어 폰 사용자가 한국어 알림을 받았다.
+  static bool isKo(SharedPreferences prefs, {String? systemLocale}) {
+    final saved = prefs.getString('locale');
+    if (saved != null) return saved == 'ko';
+    return (systemLocale ?? Platform.localeName)
+        .toLowerCase()
+        .startsWith('ko');
   }
 
   // ── 헬퍼 ──

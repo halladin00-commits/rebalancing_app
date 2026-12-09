@@ -12,6 +12,7 @@ import 'services/storage_service.dart';
 import 'services/api_service.dart';
 import 'services/asset_backfill_service.dart';
 import 'services/asset_history_service.dart';
+import 'services/background_check.dart';
 import 'services/settlement_service.dart';
 import 'services/undo_service.dart';
 import 'screens/main_shell.dart';
@@ -749,6 +750,8 @@ class PortfolioProvider extends ChangeNotifier {
     _portfolios = await StorageService.loadPortfolios();
     _loaded = true;
     notifyListeners();
+    // 장 마감 알림 작업을 지금 종목에 맞춘다 — 끊긴 사슬도 여기서 다시 잇는다
+    unawaited(BackgroundCheck.sync(_portfolios));
   }
 
   /// 저장하고 알린다.
@@ -764,6 +767,9 @@ class PortfolioProvider extends ChangeNotifier {
     await StorageService.savePortfolios(_portfolios);
     if (settlementAffected) SettlementService.clearCache();
     notifyListeners();
+    // 그 시장 종목이 처음 생기거나 다 없어졌으면 장 마감 작업을 잡거나 거둔다.
+    // 바뀐 게 없으면 아무 일도 안 한다.
+    unawaited(BackgroundCheck.sync(_portfolios));
   }
 
   Future<void> addPortfolio(Portfolio pf) async {
