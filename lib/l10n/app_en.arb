@@ -914,6 +914,10 @@
   "notifMarketSubOvernight": "Around {time} · last night's return",
   "notifMarketKrStopped": "Korea close alerts are off",
   "notifMarketUsStopped": "US close alerts are off",
+  "notifDriftSection": "Tolerance",
+  "notifDriftToggle": "When out of tolerance",
+  "notifDriftSub": "After the close, once when it first happens",
+  "notifDriftStopped": "Tolerance alerts are off",
   "@notifDayOfMonth": {
     "placeholders": {
       "day": {

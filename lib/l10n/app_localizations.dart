@@ -2372,6 +2372,30 @@ abstract class AppLocalizations {
   /// **'미국장 마감 알림을 껐어요'**
   String get notifMarketUsStopped;
 
+  /// No description provided for @notifDriftSection.
+  ///
+  /// In ko, this message translates to:
+  /// **'허용 편차'**
+  String get notifDriftSection;
+
+  /// No description provided for @notifDriftToggle.
+  ///
+  /// In ko, this message translates to:
+  /// **'허용 범위를 벗어나면'**
+  String get notifDriftToggle;
+
+  /// No description provided for @notifDriftSub.
+  ///
+  /// In ko, this message translates to:
+  /// **'장이 끝난 뒤, 새로 벗어난 날 한 번'**
+  String get notifDriftSub;
+
+  /// No description provided for @notifDriftStopped.
+  ///
+  /// In ko, this message translates to:
+  /// **'허용 편차 알림을 껐어요'**
+  String get notifDriftStopped;
+
   /// 캡처가 목록을 잘랐을 때. 잘린 줄 없이 두면 그림이 전부인 줄 안다.
   ///
   /// In ko, this message translates to:

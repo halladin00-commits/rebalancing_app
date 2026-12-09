@@ -1309,6 +1309,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notifMarketUsStopped => '미국장 마감 알림을 껐어요';
 
   @override
+  String get notifDriftSection => '허용 편차';
+
+  @override
+  String get notifDriftToggle => '허용 범위를 벗어나면';
+
+  @override
+  String get notifDriftSub => '장이 끝난 뒤, 새로 벗어난 날 한 번';
+
+  @override
+  String get notifDriftStopped => '허용 편차 알림을 껐어요';
+
+  @override
   String captureTruncated(int count) {
     return '…외 $count건은 앱에서 보세요';
   }

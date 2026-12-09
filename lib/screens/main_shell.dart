@@ -13,6 +13,7 @@ import '../services/market_close.dart';
 import '../services/settlement_service.dart';
 import '../services/notification_service.dart';
 import 'notification_settings_screen.dart';
+import 'portfolio_rebalance_screen.dart';
 import '../theme/design_system.dart';
 import '../widgets/bottom_banner_ad.dart';
 import 'portfolio_list_screen.dart';
@@ -77,6 +78,21 @@ class _MainShellState extends State<MainShell> {
       setState(() => _index = 0);
       return;
     }
+    // 허용 편차 알림 — 그 포트의 리밸런싱 화면. 포트를 지웠으면 리밸런싱 탭.
+    final driftId = NotificationService.portfolioOfDriftPayload(payload);
+    if (driftId != null) {
+      final exists = context
+          .read<PortfolioProvider>()
+          .portfolios
+          .any((p) => p.id == driftId);
+      if (!exists) {
+        setState(() => _index = 1);
+        return;
+      }
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => PortfolioRebalanceScreen(portfolioId: driftId)));
+      return;
+    }
     if (payload == NotificationService.payloadRebalance) {
       setState(() => _index = 1);
       return;
@@ -110,17 +126,25 @@ class _MainShellState extends State<MainShell> {
   /// 보여 준다(2026-12-09 사용자 결정). [target]은 원래 알림의 payload.
   Future<void> _stopFromNotification(String target) async {
     final m = NotificationService.marketOfPayload(target);
-    if (m == null) return;
+    final drift = NotificationService.portfolioOfDriftPayload(target) != null;
+    if (m == null && !drift) return;
     final provider = context.read<PortfolioProvider>();
-    await NotificationService.setMarketClose(m, false);
+    if (m != null) {
+      await NotificationService.setMarketClose(m, false);
+    } else {
+      // 허용 편차는 포트마다 오지만 끄는 것은 통째로 — 설정 화면의 스위치가 하나다
+      await NotificationService.setDrift(false);
+    }
     await BackgroundCheck.sync(provider.portfolios);
     if (!mounted) return;
     final l10n = context.l10n;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => NotificationSettingsScreen(
-        notice: m == Market.kr
-            ? l10n.notifMarketKrStopped
-            : l10n.notifMarketUsStopped,
+        notice: switch (m) {
+          Market.kr => l10n.notifMarketKrStopped,
+          Market.us => l10n.notifMarketUsStopped,
+          null => l10n.notifDriftStopped,
+        },
       ),
     ));
   }

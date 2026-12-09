@@ -5,8 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
+import '../models/portfolio.dart';
 import '../utils/date_label.dart';
 import '../utils/local_time.dart';
+import '../utils/rebalancer.dart';
+import 'drift_alert.dart';
 import 'market_close.dart';
 
 class NotificationService {
@@ -596,6 +599,88 @@ class NotificationService {
         ),
       ),
       payload: '$payloadMarketPrefix${m.name}',
+    );
+  }
+
+  // ── 허용 편차 알림 (2026-12-09 사용자와 정함) ──
+  //
+  // 장 마감 작업이 같이 본다. 장 마감 알림과 따로 켜고 끈다 — 묶으면 매일
+  // 오는 알림을 끈 사람이 가장 값진 알림까지 잃는다.
+
+  static const _driftChannelId = 'drift_alert';
+  static const _driftChannelName = 'Drift Alert';
+  static const _keyDrift = 'notif_drift';
+
+  /// 허용 편차 알림. `drift:<포트 id>` — 누르면 그 포트의 리밸런싱 화면.
+  static const payloadDriftPrefix = 'drift:';
+
+  static bool driftOn(SharedPreferences prefs) =>
+      prefs.getBool(_keyDrift) ?? false;
+
+  static Future<bool> isDriftEnabled() async =>
+      driftOn(await SharedPreferences.getInstance());
+
+  static Future<void> setDrift(bool on) async =>
+      (await SharedPreferences.getInstance()).setBool(_keyDrift, on);
+
+  /// `drift:abc` → `abc`. 허용 편차 알림이 아니면 null.
+  static String? portfolioOfDriftPayload(String payload) =>
+      payload.startsWith(payloadDriftPrefix)
+          ? payload.substring(payloadDriftPrefix.length)
+          : null;
+
+  /// 포트마다 한 자리 — 같은 포트의 새 알림이 옛 것을 덮는다.
+  static int _driftNotifId(String portfolioId) {
+    var h = 0;
+    for (final c in portfolioId.codeUnits) {
+      h = (h * 31 + c) & 0x3fffffff;
+    }
+    return 4000 + h % 1000;
+  }
+
+  /// 허용 편차 알림을 띄운다. [fresh]는 새로 벗어난 종목, 편차 큰 순.
+  static Future<void> showDrift(Portfolio pf, List<ItemDrift> fresh,
+      {required bool isKo}) async {
+    if (fresh.isEmpty) return;
+    await ensureReady();
+    final top = fresh.first;
+    final name = top.item.isCash ? (isKo ? '예수금' : 'Cash') : top.item.name;
+    final String body;
+    if (fresh.length == 1) {
+      final target = DriftAlert.weightText(top.item.targetWeight);
+      final now = DriftAlert.weightText(top.currentWeight);
+      body = isKo
+          ? '${pf.name} · $name 목표 $target → 지금 $now'
+          : '${pf.name} · $name target $target → now $now';
+    } else {
+      final more = fresh.length - 1;
+      body = isKo
+          ? '${pf.name} · $name 외 $more종목'
+          : '${pf.name} · $name and $more more';
+    }
+    await _plugin.show(
+      _driftNotifId(pf.id),
+      isKo ? '허용 범위를 벗어났어요' : 'Out of tolerance',
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _driftChannelId,
+          _driftChannelName,
+          channelDescription: isKo
+              ? '종목이 허용 범위를 새로 벗어나면'
+              : 'When a holding leaves its tolerance band',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          actions: [
+            AndroidNotificationAction(
+              actionStop,
+              isKo ? '그만 받기' : 'Stop these',
+              showsUserInterface: true,
+            ),
+          ],
+        ),
+      ),
+      payload: '$payloadDriftPrefix${pf.id}',
     );
   }
 

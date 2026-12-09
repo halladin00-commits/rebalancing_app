@@ -1338,6 +1338,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifMarketUsStopped => 'US close alerts are off';
 
   @override
+  String get notifDriftSection => 'Tolerance';
+
+  @override
+  String get notifDriftToggle => 'When out of tolerance';
+
+  @override
+  String get notifDriftSub => 'After the close, once when it first happens';
+
+  @override
+  String get notifDriftStopped => 'Tolerance alerts are off';
+
+  @override
   String captureTruncated(int count) {
     return '…and $count more in the app';
   }

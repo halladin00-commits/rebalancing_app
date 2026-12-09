@@ -43,6 +43,7 @@ class _NotificationSettingsScreenState
   TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
   final _settlement = <String, bool>{};
   final _market = <Market, bool>{};
+  bool _drift = false;
 
   /// 시스템에서 이 앱의 알림이 켜져 있는가. 앱 안의 스위치와 별개다.
   bool _granted = true;
@@ -65,6 +66,7 @@ class _NotificationSettingsScreenState
     for (final m in Market.values) {
       _market[m] = await NotificationService.isMarketCloseEnabled(m);
     }
+    _drift = await NotificationService.isDriftEnabled();
     final on = await NotificationService.isEnabled();
     final freq = await NotificationService.getFrequency();
     final day = await NotificationService.getDay();
@@ -177,6 +179,21 @@ class _NotificationSettingsScreenState
                           value: _market[m] ?? false,
                           onChanged: (v) => _setMarket(m, v),
                         ),
+                    ]),
+                    const SizedBox(height: 18),
+
+                    // 장 마감과 따로 켜고 끈다 — 매일 오는 알림을 끈 사람도
+                    // 이것은 받을 수 있게.
+                    SectionTitle(title: l10n.notifDriftSection),
+                    const SizedBox(height: DS.cardGap),
+                    ListCard(rows: [
+                      _toggleRow(
+                        context,
+                        title: l10n.notifDriftToggle,
+                        sub: l10n.notifDriftSub,
+                        value: _drift,
+                        onChanged: _setDrift,
+                      ),
                     ]),
                     const SizedBox(height: 18),
 
@@ -434,6 +451,14 @@ class _NotificationSettingsScreenState
     await NotificationService.setMarketClose(m, v);
     if (!mounted) return;
     setState(() => _market[m] = v);
+    await BackgroundCheck.sync(context.read<PortfolioProvider>().portfolios);
+  }
+
+  Future<void> _setDrift(bool v) async {
+    if (v && !await _ensurePermission()) return;
+    await NotificationService.setDrift(v);
+    if (!mounted) return;
+    setState(() => _drift = v);
     await BackgroundCheck.sync(context.read<PortfolioProvider>().portfolios);
   }
 

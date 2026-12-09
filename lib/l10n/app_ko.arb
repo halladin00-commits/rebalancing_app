@@ -945,6 +945,10 @@
   },
   "notifMarketKrStopped": "국내장 마감 알림을 껐어요",
   "notifMarketUsStopped": "미국장 마감 알림을 껐어요",
+  "notifDriftSection": "허용 편차",
+  "notifDriftToggle": "허용 범위를 벗어나면",
+  "notifDriftSub": "장이 끝난 뒤, 새로 벗어난 날 한 번",
+  "notifDriftStopped": "허용 편차 알림을 껐어요",
   "@notifDayOfMonth": {
     "placeholders": {
       "day": {

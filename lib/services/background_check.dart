@@ -7,6 +7,7 @@ import 'package:workmanager/workmanager.dart';
 import '../models/portfolio.dart';
 import '../utils/local_time.dart';
 import 'api_service.dart';
+import 'drift_alert.dart';
 import 'market_close.dart';
 import 'notification_service.dart';
 import 'storage_service.dart';
@@ -70,12 +71,15 @@ class BackgroundCheck {
     }
   }
 
-  /// 이 시장 작업이 필요한가 — 알림이 켜져 있고 그 시장 종목이 있을 때만.
+  /// 이 시장 작업이 필요한가 — 장 마감이나 허용 편차 알림이 켜져 있고
+  /// 그 시장 종목이 있을 때만.
   ///
   /// 종목이 없는데 작업을 돌리면 아무것도 안 보낼 일로 날마다 폰을 깨운다.
+  /// 허용 편차 알림은 장 마감 알림을 꺼도 따로 돈다(사용자와 정함).
   static bool wants(SharedPreferences prefs, List<Portfolio> portfolios,
           Market m) =>
-      NotificationService.marketCloseOn(prefs, m) &&
+      (NotificationService.marketCloseOn(prefs, m) ||
+          NotificationService.driftOn(prefs)) &&
       MarketClose.holds(portfolios, m);
 
   /// 이 앱 실행 안에서 마지막으로 맞춘 상태. 같으면 다시 부르지 않는다 —
@@ -135,9 +139,9 @@ class BackgroundCheck {
     final prefs = await SharedPreferences.getInstance();
     // 앱과 다른 곳에서 돈 작업이 남긴 값까지 읽는다(이미 보낸 장 등)
     await prefs.reload();
-    if (!NotificationService.marketCloseOn(prefs, m)) return true;
     final portfolios = await StorageService.loadPortfolios();
-    if (!MarketClose.holds(portfolios, m)) return true;
+    // 끈 사람 · 그 시장 종목이 없는 사람 — 다음도 잡지 않는다(앱이 다시 맞춘다)
+    if (!wants(prefs, portfolios, m)) return true;
 
     final now = tz.TZDateTime.now(tz.local);
     // 일찍 깼다(시계가 맞춰졌거나 시간대가 바뀌었다) — 조금 뒤 다시.
@@ -166,22 +170,42 @@ class BackgroundCheck {
   }
 
   /// [due] 장을 알린다. **참이면 다시 해 본다**(연결 문제).
+  ///
+  /// 장 마감 알림과 허용 편차 알림을 같이 본다 — 시세는 한 번만 받는다.
   static Future<bool> _check(Market m, MarketSlot due, SharedPreferences prefs,
       List<Portfolio> portfolios, tz.TZDateTime now) async {
     // 절전으로 밤까지 밀린 작업 — 밤에는 보내지 않는다. 그 장은 건너뛴다.
     if (MarketClose.isNight(now)) return false;
 
     final key = MarketClose.dayKey(due.session);
-    // 이미 보냈거나 쉬는 날로 확인한 장 — 작업이 두 번 돌아도 한 번만 온다
-    if (prefs.getString(_lastKey(m)) == key) return false;
+    // 이미 보냈거나 쉬는 날로 확인한 장은 다시 보지 않는다 — 작업이 두 번
+    // 돌아도 알림은 한 번만 온다.
+    final closeDue = NotificationService.marketCloseOn(prefs, m) &&
+        prefs.getString(_lastKey(m)) != key;
+    final driftDue = NotificationService.driftOn(prefs) &&
+        prefs.getString(_driftLastKey(m)) != key;
+    if (!closeDue && !driftDue) return false;
 
     await NotificationService.ensureReady();
     if (!await NotificationService.isGranted()) return false;
 
-    final results = await _fetch(MarketClose.holdings(portfolios, m));
-    if (MarketClose.needsRetry(results.values)) {
+    // 허용 편차는 그 시장 종목이 든 포트의 **모든** 종목 시세가 있어야 잰다
+    final watched =
+        driftDue ? DriftAlert.watched(portfolios, m) : const <Portfolio>[];
+    final results = await _fetch([
+      ...MarketClose.holdings(portfolios, m),
+      for (final pf in watched)
+        ...pf.items.where((i) => !i.isCash && i.ticker.isNotEmpty),
+    ]);
+    ApiResult<double>? rate;
+    if (watched.any((p) => p.exchangeAuto && p.usesExchangeRate)) {
+      rate = await ApiService.fetchExchangeRate();
+    }
+    if (MarketClose.needsRetry(results.values) ||
+        (rate != null && !rate.ok && rate.kind == ApiErrorKind.network)) {
       if (await _bumpTries(prefs, m, key) < maxTries) return true;
       await prefs.setString(_lastKey(m), key);
+      await prefs.setString(_driftLastKey(m), key);
       return false;
     }
 
@@ -189,13 +213,50 @@ class BackgroundCheck {
       for (final e in results.entries)
         if (e.value.ok && e.value.data != null) e.key: e.value.data!,
     };
+    // null이면 장이 쉰 날 — 그 시장 시세가 그대로라 볼 것이 없다
     final day = MarketClose.summarize(portfolios, m, due.session, quotes);
-    await prefs.setString(_lastKey(m), key);
-    if (day == null) return false; // 장이 쉰 날
-
-    await NotificationService.showMarketClose(m, day,
-        isKo: NotificationService.isKo(prefs));
+    final isKo = NotificationService.isKo(prefs);
+    if (closeDue) {
+      await prefs.setString(_lastKey(m), key);
+      if (day != null) {
+        await NotificationService.showMarketClose(m, day, isKo: isKo);
+      }
+    }
+    if (driftDue) {
+      await prefs.setString(_driftLastKey(m), key);
+      if (day != null) {
+        await _checkDrift(watched, portfolios, quotes,
+            rate != null && rate.ok ? rate.data : null, prefs, now, isKo);
+      }
+    }
     return false;
+  }
+
+  static String _driftLastKey(Market m) => 'drift_last_${m.name}';
+  static const _driftMemoKey = 'drift_alerted_v1';
+
+  /// 포트마다 새로 벗어난 종목이 있는지 보고 알린다 — 판정은 [DriftAlert].
+  static Future<void> _checkDrift(
+      List<Portfolio> watched,
+      List<Portfolio> all,
+      Map<String, StockPriceData> quotes,
+      double? rate,
+      SharedPreferences prefs,
+      tz.TZDateTime now,
+      bool isKo) async {
+    final memos = DriftMemo.decodeAll(prefs.getString(_driftMemoKey))
+      // 지운 포트의 기억은 버린다
+      ..removeWhere((id, _) => !all.any((p) => p.id == id));
+    final today = DateTime.fromMillisecondsSinceEpoch(now.millisecondsSinceEpoch);
+    for (final pf in watched) {
+      final r = DriftAlert.evaluate(DriftAlert.withQuotes(pf, quotes, rate),
+          memos[pf.id] ?? DriftMemo.empty, today);
+      memos[pf.id] = r.memo;
+      if (r.fresh.isNotEmpty) {
+        await NotificationService.showDrift(pf, r.fresh, isKo: isKo);
+      }
+    }
+    await prefs.setString(_driftMemoKey, DriftMemo.encodeAll(memos));
   }
 
   /// 이 장에서 몇 번째 시도인가. 장이 바뀌면 처음부터 센다.
