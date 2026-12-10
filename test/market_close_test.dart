@@ -131,6 +131,41 @@ void main() {
           after: DateTime(2026, 12, 9));
       expect(n.session, DateTime(2026, 12, 10));
     });
+
+    // 2026-12-10 검토: 수요일 장 작업이 폰이 꺼져 있다가 목요일 9:30에야 돌면
+    // 「지금 알릴 장」은 여전히 수요일인데, 받는 시세는 목요일 장에 벌써 거래된
+    // 종목과 아직인 종목이 섞인다 — 그 숫자는 틀린 수익률이다.
+    test('다음 장이 열린 뒤에는 그 장을 보내지 않는다 — 시세에 두 장이 섞인다', () {
+      final late = kst(12, 10, 9, 30);
+      final due = MarketClose.latestDue(Market.kr, late);
+      expect(due.session, DateTime(2026, 12, 9));
+      expect(MarketClose.canSendNow(Market.kr, due, late), isFalse);
+      // 그날 저녁까지는 보낸다. 밤은 원래대로 안 보낸다.
+      expect(MarketClose.canSendNow(Market.kr, due, kst(12, 9, 21, 59)), isTrue);
+      expect(MarketClose.canSendNow(Market.kr, due, kst(12, 9, 22)), isFalse);
+    });
+
+    test('금요일 장은 주말 내내 최신이다 — 월요일 9시에 끝난다', () {
+      final sat = kst(12, 12, 10);
+      final due = MarketClose.latestDue(Market.kr, sat);
+      expect(due.session, DateTime(2026, 12, 11));
+      expect(MarketClose.canSendNow(Market.kr, due, sat), isTrue);
+      expect(
+          MarketClose.expiresAt(Market.kr, due.session).millisecondsSinceEpoch,
+          kst(12, 14, 9).millisecondsSinceEpoch);
+    });
+
+    test('미국장은 다음 장이 한국 밤 11:30에 열린다 — 낮에 늦게 와도 보낸다', () {
+      // 화요일 장 → 수요일 9:30 뉴욕 = 한국 수요일 23:30 (서머타임이 아닐 때)
+      expect(
+          MarketClose.expiresAt(Market.us, DateTime(2026, 12, 8))
+              .millisecondsSinceEpoch,
+          kst(12, 9, 23, 30).millisecondsSinceEpoch);
+      final afternoon = kst(12, 9, 15);
+      final due = MarketClose.latestDue(Market.us, afternoon);
+      expect(due.session, DateTime(2026, 12, 8));
+      expect(MarketClose.canSendNow(Market.us, due, afternoon), isTrue);
+    });
   });
 
   group('수익률 — 앱의 전일대비와 같은 식', () {

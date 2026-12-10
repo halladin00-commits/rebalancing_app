@@ -8,16 +8,21 @@ import 'api_service.dart';
 /// 국내 상장 미국 ETF(TIGER 미국나스닥100 등)는 **국내장** 종목이다 —
 /// 종목의 `market` 값으로 가른다.
 enum Market {
-  kr('KR', 'Asia/Seoul', 15, 30),
-  us('US', 'America/New_York', 16, 0);
+  kr('KR', 'Asia/Seoul', 9, 0, 15, 30),
+  us('US', 'America/New_York', 9, 30, 16, 0);
 
-  const Market(this.code, this.zone, this.closeHour, this.closeMinute);
+  const Market(this.code, this.zone, this.openHour, this.openMinute,
+      this.closeHour, this.closeMinute);
 
   /// `PortfolioItem.market` 값.
   final String code;
 
   /// 거래소 시간대. 서머타임은 `timezone` 자료가 맞춘다.
   final String zone;
+
+  /// 정규장 여는 시각 (거래소 시간).
+  final int openHour;
+  final int openMinute;
 
   /// 정규장 마감 시각 (거래소 시간).
   final int closeHour;
@@ -112,10 +117,31 @@ class MarketClose {
     throw StateError('no session within two weeks');
   }
 
+  /// [session] 장을 알릴 수 있는 끝 — **다음 장이 열리는 시각.**
+  ///
+  /// 작업이 다음 장이 열린 뒤에야 돌면(꺼 둔 폰을 이튿날 켰다 · 오래 안 연
+  /// 앱은 안드로이드가 작업을 하루까지 미룬다) 받아 온 시세가 종목마다 이 장 ·
+  /// 다음 장으로 섞인다. 그걸로 낸 수익률은 **틀린 숫자**다 — 그 장은
+  /// 건너뛴다. 다음 평일이 공휴일이어도 끝으로 친다 — 알림 하나를 놓치는
+  /// 쪽이 틀린 숫자를 보내는 쪽보다 낫다.
+  static tz.TZDateTime expiresAt(Market m, DateTime session) {
+    var d = DateTime(session.year, session.month, session.day + 1);
+    while (!_weekday(d)) {
+      d = DateTime(d.year, d.month, d.day + 1);
+    }
+    return tz.TZDateTime(tz.getLocation(m.zone), d.year, d.month, d.day,
+        m.openHour, m.openMinute);
+  }
+
+  /// 지금 [due] 장을 알려도 되는가 — 밤이 아니고, 다음 장이 아직 안 열렸을 때.
+  static bool canSendNow(Market m, MarketSlot due, tz.TZDateTime now) =>
+      !isNight(now) && now.isBefore(expiresAt(m, due.session));
+
   /// [now]까지 알림 시각이 지난 장 가운데 **가장 최근** 것 — 지금 알릴 차례.
   ///
   /// 작업이 늦게 깨도(절전) 무엇을 알릴지 시각에서 다시 정한다. 하루 넘게
-  /// 늦으면 놓친 날은 건너뛰고 최근 장을 알린다.
+  /// 늦으면 놓친 날은 건너뛰고 최근 장을 알린다. 그 장도 다음 장이 이미
+  /// 열렸으면 안 보낸다([canSendNow]).
   static MarketSlot latestDue(Market m, tz.TZDateTime now) {
     final today = _exchangeToday(m, now);
     for (var i = 2; i >= -14; i--) {

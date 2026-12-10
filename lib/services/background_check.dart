@@ -176,8 +176,9 @@ class BackgroundCheck {
   /// 장 마감 알림과 허용 편차 알림을 같이 본다 — 시세는 한 번만 받는다.
   static Future<bool> _check(Market m, MarketSlot due, SharedPreferences prefs,
       List<Portfolio> portfolios, tz.TZDateTime now) async {
-    // 절전으로 밤까지 밀린 작업 — 밤에는 보내지 않는다. 그 장은 건너뛴다.
-    if (MarketClose.isNight(now)) return false;
+    // 절전으로 밤까지 밀린 작업 — 밤에는 보내지 않는다. 다음 장이 이미 열린
+    // 뒤라면 시세에 두 장이 섞여 틀린 숫자가 나온다. 둘 다 그 장은 건너뛴다.
+    if (!MarketClose.canSendNow(m, due, now)) return false;
 
     final key = MarketClose.dayKey(due.session);
     // 이미 보냈거나 쉬는 날로 확인한 장은 다시 보지 않는다 — 작업이 두 번
