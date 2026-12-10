@@ -51,8 +51,17 @@ class _MoreScreenState extends State<MoreScreen> {
   void initState() {
     super.initState();
     _loadNotifState();
+    // 이 탭은 앱을 켤 때 만들어진다 — 첫 실행 안내 · 알림의 「그만 받기」처럼
+    // 이 화면 밖에서 바뀐 값도 따라가야 한다 (2026-12-10 사용자 지적)
+    NotificationService.settingsChanged.addListener(_loadNotifState);
     _loadLastBackup();
     _loadAdConsentState();
+  }
+
+  @override
+  void dispose() {
+    NotificationService.settingsChanged.removeListener(_loadNotifState);
+    super.dispose();
   }
 
   Future<void> _loadAdConsentState() async {
@@ -112,8 +121,13 @@ class _MoreScreenState extends State<MoreScreen> {
 
   bool get _isKo => Localizations.localeOf(context).languageCode == 'ko';
 
+  /// 몇 번째 읽기인가. 읽기가 겹치면 **마지막에 시작한 것만** 화면에 쓴다 —
+  /// 먼저 시작한 읽기가 늦게 끝나 옛 값으로 덮지 않게.
+  int _notifLoads = 0;
+
   /// 알림 상태는 SharedPreferences에 있어 목록에 값을 적으려면 미리 읽어야 한다
   Future<void> _loadNotifState() async {
+    final load = ++_notifLoads;
     final enabled = await NotificationService.isEnabled();
     final freq = await NotificationService.getFrequency();
     final day = await NotificationService.getDay();
@@ -128,7 +142,7 @@ class _MoreScreenState extends State<MoreScreen> {
         if (await NotificationService.isMarketCloseEnabled(m)) m,
     ];
     final drift = await NotificationService.isDriftEnabled();
-    if (!mounted) return;
+    if (!mounted || load != _notifLoads) return;
     setState(() {
       _markets = markets;
       _driftOn = drift;

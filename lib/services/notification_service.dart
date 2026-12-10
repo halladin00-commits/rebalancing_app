@@ -200,6 +200,15 @@ class NotificationService {
   /// 앱이 떠 있을 때 누른 경우. 셸이 듣고 있다가 옮겨 간다.
   static final ValueNotifier<String?> tapped = ValueNotifier<String?>(null);
 
+  /// 알림 설정을 저장할 때마다 값이 바뀐다. 더보기가 듣고 있다가 다시 읽는다.
+  ///
+  /// 더보기 탭은 앱을 켤 때 다른 탭과 함께 만들어진다(`IndexedStack`). 첫 실행
+  /// 안내에서 알림을 허용하기 **전에** 값을 읽고 끝나서, 허용한 뒤에도 알림 줄이
+  /// 모두 「꺼짐」이었다 — 알림 설정 화면에 들어갔다 나와야 바로잡혔다
+  /// (2026-12-10 사용자 지적). 알림의 「그만 받기」도 이 화면 밖에서 값을 바꾼다.
+  /// **알림 설정을 저장하는 곳은 저장한 뒤 이 값을 올린다.**
+  static final settingsChanged = ValueNotifier<int>(0);
+
   /// 꺼져 있다가 알림으로 켜진 경우. **한 번만** 가져간다.
   static String? takePending() {
     final p = _pending;
@@ -236,6 +245,8 @@ class NotificationService {
     for (final k in _newAlertKeys) {
       if (!prefs.containsKey(k)) await prefs.setBool(k, granted);
     }
+    // 예약보다 먼저 — 예약이 실패해도 화면은 저장된 값을 보여야 한다
+    settingsChanged.value++;
 
     if (prefs.getBool(_keyEnabled) == true) await _schedule(prefs);
     for (final t in settlementTypes) {
@@ -272,6 +283,7 @@ class NotificationService {
       if (!prefs.containsKey(_keyFrequency)) {
         await prefs.setString(_keyFrequency, 'monthly');
       }
+      settingsChanged.value++;
       return false;
     }
     final anyOn = prefs.getBool(_keyEnabled) == true ||
@@ -279,6 +291,7 @@ class NotificationService {
     for (final k in _newAlertKeys) {
       if (!prefs.containsKey(k)) await prefs.setBool(k, anyOn);
     }
+    settingsChanged.value++;
     return anyOn;
   }
 
@@ -340,12 +353,14 @@ class NotificationService {
     if (day != null) await prefs.setInt(_keyDay, day);
     if (hour != null) await prefs.setInt(_keyHour, hour);
     if (minute != null) await prefs.setInt(_keyMinute, minute);
+    settingsChanged.value++;
     await _schedule(prefs);
   }
 
   static Future<void> disable() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyEnabled, false);
+    settingsChanged.value++;
     await _cancelRebalance();
   }
 
@@ -461,6 +476,7 @@ class NotificationService {
   static Future<void> enableSettlement(String type) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_settlementKey(type), true);
+    settingsChanged.value++;
     await _scheduleSettlement(type, prefs);
   }
 
@@ -473,6 +489,7 @@ class NotificationService {
   static Future<void> disableSettlement(String type) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_settlementKey(type), false);
+    settingsChanged.value++;
     switch (type) {
       case 'weekly':
         await _plugin.cancel(_settlementWeeklyId);
@@ -599,6 +616,7 @@ class NotificationService {
   static Future<void> setMarketClose(Market m, bool on) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_marketKey(m), on);
+    settingsChanged.value++;
     if (!on) await _plugin.cancel(_marketNotifId(m));
   }
 
@@ -661,8 +679,10 @@ class NotificationService {
   static Future<bool> isDriftEnabled() async =>
       driftOn(await SharedPreferences.getInstance());
 
-  static Future<void> setDrift(bool on) async =>
-      (await SharedPreferences.getInstance()).setBool(_keyDrift, on);
+  static Future<void> setDrift(bool on) async {
+    await (await SharedPreferences.getInstance()).setBool(_keyDrift, on);
+    settingsChanged.value++;
+  }
 
   /// `drift:abc` → `abc`. 허용 편차 알림이 아니면 null.
   static String? portfolioOfDriftPayload(String payload) =>
