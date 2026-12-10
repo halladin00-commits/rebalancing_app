@@ -62,6 +62,23 @@ class _MainShellState extends State<MainShell> {
     // 떠 있는 동안 누른 경우
     NotificationService.tapped.addListener(_onNotificationTapped);
     MainShell.tabRequest.addListener(_onTabRequest);
+    // 다른 앱(증권사 · 파일 고르기)에 다녀와 화면이 다시 보이면 시세를 받는다
+    // (2026-12-10 사용자 결정). 알림창만 내렸다 올린 것은 화면이 숨지 않아 안 돈다.
+    _lifecycle = AppLifecycleListener(onShow: _refreshIfIdle);
+  }
+
+  late final AppLifecycleListener _lifecycle;
+
+  /// 시세가 오래됐으면 새로 받는다 — **탭 화면이 맨 위일 때만.**
+  ///
+  /// 시세 자동 새로고침은 자산 탭이 앱을 켤 때만 돌아서, 뒤에 떠 있던 앱으로
+  /// 돌아오면 몇 시간 전 시세 그대로였다. 다른 화면이 위에 떠 있으면 받지
+  /// 않는다 — 조정 제안을 보고 증권사에서 주문을 내고 돌아왔는데 그사이 시세가
+  /// 바뀌면 제안 수량이 달라지고, 「일괄 기록」이 낸 주문과 다른 수량을 적는다.
+  /// 편집 · 불러오기 중인 화면도 같다. 그 화면을 닫은 뒤에는 새로고침 버튼으로.
+  void _refreshIfIdle() {
+    if (!mounted || Navigator.of(context).canPop()) return;
+    _listKey.currentState?.refreshIfStale();
   }
 
   void _onTabRequest() {
@@ -87,11 +104,10 @@ class _MainShellState extends State<MainShell> {
           payload.substring(NotificationService.payloadStopPrefix.length)));
       return;
     }
-    // **시세부터 새로 받는다.** 자산 탭의 자동 새로고침은 앱을 새로 켤 때만
-    // 돈다 — 뒤에 떠 있던 앱으로 돌아오면 몇 시간 전 시세 그대로라, 알림의
-    // 수익률 · 허용 편차와 화면이 어긋났다(2026-12-10 검토). 결산 알림이 여는
-    // 진행 중인 주도 지금 가격으로 계산한다.
-    _listKey.currentState?.refreshIfStale();
+    // **시세부터 새로 받는다** — 알림의 수익률 · 허용 편차와 화면이 어긋나지
+    // 않게(2026-12-10 검토). 결산 알림이 여는 진행 중인 주도 지금 가격으로
+    // 계산한다. 앱으로 돌아올 때의 새로고침과 겹치면 한 번만 받는다.
+    _refreshIfIdle();
 
     // 장 마감 알림 — 자산 탭. 위에서 받은 시세로 전일대비가 보인다.
     if (NotificationService.marketOfPayload(payload) != null) {
@@ -189,6 +205,7 @@ class _MainShellState extends State<MainShell> {
   void dispose() {
     NotificationService.tapped.removeListener(_onNotificationTapped);
     MainShell.tabRequest.removeListener(_onTabRequest);
+    _lifecycle.dispose();
     _exitBanner?.dispose();
     super.dispose();
   }

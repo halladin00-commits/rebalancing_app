@@ -724,7 +724,21 @@ class PortfolioProvider extends ChangeNotifier {
     // 안 켠 날의 자산도 채운다. 기다리지 않는다 — 시세는 이미 화면에 있고,
     // 추이는 채워지는 대로 다시 그리면 된다.
     unawaited(_backfillHistory());
+
+    // 받는 사이 복원으로 포트가 통째로 바뀌었다 — 방금 받은 것은 옛 포트다.
+    if (_refreshAgain) {
+      _refreshAgain = false;
+      unawaited(refreshAll());
+    }
   }
+
+  /// 받는 중에 포트가 통째로 바뀌면([replaceAll]) 끝난 뒤 한 번 더 받는다.
+  ///
+  /// 앱으로 돌아오면 시세를 받는다(2026-12-10). 백업을 복원할 때는 파일을
+  /// 고르고 앱으로 돌아오는 순간 그 새로고침이 먼저 시작되고, 복원은 확인을
+  /// 누른 뒤에 들어온다. 그대로 두면 복원한 포트는 백업할 때의 가격으로 남는다
+  /// — 결산이 그 가격을 진행 중인 기간의 끝값으로 써서 부호까지 뒤집힌다.
+  bool _refreshAgain = false;
 
   /// 앱을 켜지 않은 날의 자산을 거래 내역 + 과거 종가로 계산해 채운다.
   ///
@@ -836,6 +850,11 @@ class PortfolioProvider extends ChangeNotifier {
     await AssetHistoryService.clear();
     await AssetBackfillService.reset();
     await _save();
+    // 이미 받는 중이면 그건 옛 포트를 받는 중이다 — 끝난 뒤 한 번 더
+    if (_refreshing) {
+      _refreshAgain = true;
+      return;
+    }
     // 기다리지 않는다 — 복원한 목록은 바로 보여주고, 시세는 들어오는 대로
     // 갈아끼운다. 여기서 기다리면 확인을 누른 뒤 십수 초 동안 아무 일도
     // 일어나지 않는 것처럼 보인다.
