@@ -149,7 +149,9 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
   Widget _buildPickStep(BuildContext context, Portfolio pf) {
     final l10n = context.l10n;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 16),
+      // 이 단계는 아래 버튼 줄이 없다 — 네비바 높이만큼 직접 비운다
+      padding: EdgeInsets.fromLTRB(
+          16, 13, 16, 16 + MediaQuery.paddingOf(context).bottom),
       children: [
         _sectionTitle(context, l10n.holdingsHowTitle),
         const SizedBox(height: 7),

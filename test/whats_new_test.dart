@@ -67,7 +67,7 @@ void main() {
     expect(find.text(title), findsNothing);
   });
 
-  testWidgets('띠를 누르면 계산기로 보내고 다시 안 나온다', (t) async {
+  testWidgets('띠를 누르면 공지사항으로 보내고 다시 안 나온다', (t) async {
     SharedPreferences.setMockInitialValues({});
     var opened = 0;
     await t.pumpWidget(host(WhatsNewCard(

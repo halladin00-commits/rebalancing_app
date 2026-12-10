@@ -68,8 +68,11 @@ class _NoticesScreenState extends State<NoticesScreen> {
               final open = notes.any((n) => n.version == want)
                   ? want
                   : notes.first.version;
+              // 아래 버튼 줄(네비바)이 목록 위에 떠 있다 — 그 높이만큼 더 비운다.
+              // 안 비우면 끝까지 올려도 마지막 판이 가린다(2026-12-10 사용자 지적).
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                padding: EdgeInsets.fromLTRB(
+                    16, 14, 16, 24 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   for (var i = 0; i < notes.length; i++) ...[
                     if (i > 0) const SizedBox(height: DS.cardGap),

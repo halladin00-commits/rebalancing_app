@@ -11,6 +11,7 @@ import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/screens/notices_screen.dart';
 import 'package:rebalancing_app/services/release_notes.dart';
+import 'package:rebalancing_app/widgets/list_card.dart';
 import 'package:rebalancing_app/widgets/whats_new_card.dart';
 
 /// 더보기 「공지사항」 — 판마다 바뀐 것 (2026-12-08 사용자 요청).
@@ -206,6 +207,22 @@ void main() {
       expect(t.getTopLeft(find.text(label)).dy,
           lessThan(t.getTopLeft(firstItem).dy),
           reason: '버튼이 내용보다 위');
+    });
+
+    testWidgets('끝까지 올리면 마지막 판이 폰의 아래 버튼 줄(네비바) 위에서 끝난다',
+        (t) async {
+      // 안드로이드 15부터 앱이 화면 끝까지 그린다 — 아래 버튼 줄이 목록 위에
+      // 뜬다. 여백에 그 높이를 안 넣어서 마지막 판이 가렸다(2026-12-10 사용자 지적).
+      const navBar = 48.0, height = 700.0;
+      t.view.padding = const FakeViewPadding(bottom: navBar);
+      addTearDown(t.view.resetPadding);
+      await pump(t, size: const Size(390, height));
+      await t.drag(find.byType(ListView), const Offset(0, -10000));
+      await t.pumpAndSettle();
+      final last = find.ancestor(
+          of: find.text('v${notes().last.version}'),
+          matching: find.byType(ListCard));
+      expect(t.getBottomLeft(last).dy, lessThanOrEqualTo(height - navBar));
     });
 
     testWidgets('첫 출시처럼 내용이 없는 판은 펼치는 표시가 없다', (t) async {
