@@ -691,12 +691,18 @@ class NotificationService {
           : null;
 
   /// 포트마다 한 자리 — 같은 포트의 새 알림이 옛 것을 덮는다.
-  static int _driftNotifId(String portfolioId) {
+  ///
+  /// 자리가 **넓어야** 한다. 1,000자리였을 때는 포트 열 개면 둘이 같은 자리에
+  /// 걸릴 확률이 4%쯤이었고, 걸리면 같은 날 두 포트의 알림 중 하나가 소리 없이
+  /// 덮였다(그 포트는 「알렸다」로 기억돼 다시 안 온다). 다른 알림(1001~3002)과
+  /// 겹치지 않는 100000부터 90만 자리.
+  @visibleForTesting
+  static int driftNotifId(String portfolioId) {
     var h = 0;
     for (final c in portfolioId.codeUnits) {
       h = (h * 31 + c) & 0x3fffffff;
     }
-    return 4000 + h % 1000;
+    return 100000 + h % 900000;
   }
 
   /// 허용 편차 알림을 띄운다. [fresh]는 새로 벗어난 종목, 편차 큰 순.
@@ -720,7 +726,7 @@ class NotificationService {
           : '${pf.name} · $name and $more more';
     }
     await _plugin.show(
-      _driftNotifId(pf.id),
+      driftNotifId(pf.id),
       isKo ? '허용 범위를 벗어났어요' : 'Out of tolerance',
       body,
       NotificationDetails(
@@ -732,6 +738,10 @@ class NotificationService {
               : 'When a holding leaves its tolerance band',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
+          // 본문이 한 줄을 넘는다 — 「노후 포트 · ACE 미국30년국채액티브(H) 목표
+          // 40% → 지금 46%」. 그냥 두면 펼쳐도 한 줄로 잘려 정작 숫자가 안
+          // 보인다. 펼치면 전부 보이게 한다.
+          styleInformation: BigTextStyleInformation(body),
           actions: [
             AndroidNotificationAction(
               actionStop,

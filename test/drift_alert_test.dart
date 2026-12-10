@@ -3,6 +3,7 @@ import 'package:rebalancing_app/models/portfolio.dart';
 import 'package:rebalancing_app/services/api_service.dart';
 import 'package:rebalancing_app/services/drift_alert.dart';
 import 'package:rebalancing_app/services/market_close.dart';
+import 'package:rebalancing_app/services/notification_service.dart';
 
 /// 허용 편차 알림 — **새로 벗어난 날 한 번.**
 ///
@@ -152,5 +153,21 @@ void main() {
     expect(DriftAlert.weightText(40), '40%');
     expect(DriftAlert.weightText(46.27), '46.3%');
     expect(DriftAlert.weightText(45.96), '46%');
+  });
+
+  // 2026-12-10 검토: 자리가 1,000개뿐이라 포트 열 개면 4%쯤의 확률로 두 포트가
+  // 같은 자리에 걸렸다. 같은 날 둘 다 벗어나면 한 알림이 다른 알림을 소리 없이
+  // 덮고, 덮인 포트는 「알렸다」로 기억돼 다시 오지 않는다.
+  test('알림 자리 — 포트 100개를 만들어도 서로 안 겹치고 다른 알림과도 안 겹친다', () {
+    // 앱이 포트 id를 만드는 방식(만든 시각의 36진수)대로, 몇 초 간격으로
+    final base = DateTime(2026, 12, 10, 9).millisecondsSinceEpoch;
+    final ids = [
+      for (var i = 0; i < 100; i++)
+        (base + i * 7919).toRadixString(36) + (i * 37 % 1000).toRadixString(36),
+    ];
+    final slots = ids.map(NotificationService.driftNotifId).toSet();
+    expect(slots.length, ids.length);
+    // 리밸런싱 1001~1021 · 결산 2001~2007 · 장 마감 3001~3002
+    expect(slots.every((s) => s >= 100000), isTrue);
   });
 }
