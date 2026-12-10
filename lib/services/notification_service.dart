@@ -17,7 +17,6 @@ class NotificationService {
 
   // 리밸런싱 알림
   static const _channelId   = 'rebalancing_reminder';
-  static const _channelName = 'Rebalancing Reminder';
   static const _keyEnabled   = 'notif_enabled';
   static const _keyFrequency = 'notif_frequency';
   static const _keyDay       = 'notif_day';
@@ -41,7 +40,6 @@ class NotificationService {
 
   // 결산 알림
   static const _settlementChannelId   = 'settlement_reminder';
-  static const _settlementChannelName = 'Settlement Reminder';
   static const _keySettlementWeekly    = 'settlement_notif_weekly';
   static const _keySettlementMonthly   = 'settlement_notif_monthly';
   static const _keySettlementQuarterly = 'settlement_notif_quarterly';
@@ -123,6 +121,9 @@ class NotificationService {
     }
 
     final prefs = await SharedPreferences.getInstance();
+
+    // 폰 설정에 보이는 알림 종류 이름을 앱 언어로 (예전엔 영어 고정)
+    await localizeChannels(prefs);
 
     // **켜 둔 것만** 되살린다. 예전에는 값이 없으면 켠 것으로 쳤는데,
     // 권한을 물어본 적이 없어 실제로는 아무것도 오지 않았다.
@@ -393,8 +394,8 @@ class NotificationService {
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId, _channelName,
-        channelDescription: isKo ? '정기 리밸런싱 알림' : 'Periodic rebalancing reminders',
+        _channelId, _channelNameOf(_channelId, isKo),
+        channelDescription: _channelDescriptionOf(_channelId, isKo),
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       ),
@@ -512,8 +513,8 @@ class NotificationService {
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _settlementChannelId, _settlementChannelName,
-        channelDescription: isKo ? '정기 결산 알림' : 'Periodic settlement reminders',
+        _settlementChannelId, _channelNameOf(_settlementChannelId, isKo),
+        channelDescription: _channelDescriptionOf(_settlementChannelId, isKo),
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       ),
@@ -598,7 +599,6 @@ class NotificationService {
   // (`BackgroundCheck`)이 시세를 받아 숫자를 넣어 **그 자리에서** 띄운다.
 
   static const _marketChannelId = 'market_close';
-  static const _marketChannelName = 'Market Close';
 
   static String _marketKey(Market m) => 'notif_market_close_${m.name}';
 
@@ -643,9 +643,8 @@ class NotificationService {
       NotificationDetails(
         android: AndroidNotificationDetails(
           _marketChannelId,
-          _marketChannelName,
-          channelDescription:
-              isKo ? '장이 끝나면 그날 수익률' : 'Daily return after the close',
+          _channelNameOf(_marketChannelId, isKo),
+          channelDescription: _channelDescriptionOf(_marketChannelId, isKo),
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           actions: [
@@ -667,7 +666,6 @@ class NotificationService {
   // 오는 알림을 끈 사람이 가장 값진 알림까지 잃는다.
 
   static const _driftChannelId = 'drift_alert';
-  static const _driftChannelName = 'Drift Alert';
   static const _keyDrift = 'notif_drift';
 
   /// 허용 편차 알림. `drift:<포트 id>` — 누르면 그 포트의 리밸런싱 화면.
@@ -732,10 +730,8 @@ class NotificationService {
       NotificationDetails(
         android: AndroidNotificationDetails(
           _driftChannelId,
-          _driftChannelName,
-          channelDescription: isKo
-              ? '종목이 허용 범위를 새로 벗어나면'
-              : 'When a holding leaves its tolerance band',
+          _channelNameOf(_driftChannelId, isKo),
+          channelDescription: _channelDescriptionOf(_driftChannelId, isKo),
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           // 본문이 한 줄을 넘는다 — 「노후 포트 · ACE 미국30년국채액티브(H) 목표
@@ -761,6 +757,64 @@ class NotificationService {
     const en = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final md = fmtMonthDay(d, isKo ? 'ko' : 'en');
     return isKo ? '$md(${ko[d.weekday - 1]})' : '$md (${en[d.weekday - 1]})';
+  }
+
+  // ── 알림 종류 이름 (폰 설정 → 애플리케이션 → 이 앱 → 알림) ──
+
+  static const _channelIds = [
+    _marketChannelId,
+    _driftChannelId,
+    _channelId,
+    _settlementChannelId,
+  ];
+
+  /// 알림 종류 이름 — **더보기 줄 이름과 같은 말**이고 앱 언어를 따른다.
+  ///
+  /// 예전에는 영어 고정(「Market Close」 · 「Rebalancing Reminder」)이라
+  /// 한국어 폰의 알림 설정에도 영어가 보였다(2026-12-10 사용자 결정으로 바꿈).
+  static String _channelNameOf(String id, bool isKo) => switch (id) {
+        _marketChannelId => isKo ? '장 마감 알림' : 'Market close alerts',
+        _driftChannelId => isKo ? '허용 편차 알림' : 'Tolerance alerts',
+        _channelId => isKo ? '리밸런싱 알림' : 'Rebalancing reminders',
+        _settlementChannelId => isKo ? '결산 알림' : 'Returns reminders',
+        _ => id,
+      };
+
+  static String _channelDescriptionOf(String id, bool isKo) => switch (id) {
+        _marketChannelId =>
+          isKo ? '장이 끝나면 그날 수익률' : 'Daily return after the close',
+        _driftChannelId => isKo
+            ? '종목이 허용 범위를 새로 벗어나면'
+            : 'When a holding leaves its tolerance band',
+        _channelId =>
+          isKo ? '정기 리밸런싱 알림' : 'Periodic rebalancing reminders',
+        _settlementChannelId =>
+          isKo ? '정기 결산 알림' : 'Periodic settlement reminders',
+        _ => '',
+      };
+
+  /// 알림 종류 넷을 앱 언어 이름으로 만들거나 이름을 고친다 — 앱을 켤 때 ·
+  /// 언어를 바꿀 때.
+  ///
+  /// 알림을 보낼 때 넘기는 이름은 그 종류가 **없을 때만** 쓰인다 — 이미 있는
+  /// 종류의 이름은 안 바뀐다. 그래서 따로 부른다. 이미 있으면 안드로이드가
+  /// 이름과 설명만 바꾸고, 사용자가 폰에서 바꾼 소리 · 중요도는 그대로 둔다.
+  /// 못 바꿔도 알림은 그대로 온다 — 조용히 넘어간다.
+  static Future<void> localizeChannels(SharedPreferences prefs) async {
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return;
+      final ko = isKo(prefs);
+      for (final id in _channelIds) {
+        await android.createNotificationChannel(AndroidNotificationChannel(
+          id,
+          _channelNameOf(id, ko),
+          description: _channelDescriptionOf(id, ko),
+          importance: Importance.defaultImportance,
+        ));
+      }
+    } catch (_) {}
   }
 
   /// 알림을 어느 말로 쓸지 — **앱 화면과 같은 규칙**(`LocaleProvider`).

@@ -124,6 +124,8 @@ class LocaleProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('locale', locale.languageCode);
     notifyListeners();
+    // 폰 설정에 보이는 알림 종류 이름도 같은 말로
+    unawaited(NotificationService.localizeChannels(prefs));
   }
 }
 
