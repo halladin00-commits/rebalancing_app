@@ -633,6 +633,22 @@ class PortfolioProvider extends ChangeNotifier {
   /// 마지막 갱신에서 시도한 종목 수. 0이면 아직 갱신한 적이 없다.
   int get lastRefreshTried => _lastTried;
 
+  /// 이보다 오래된 시세는 새로 받는다.
+  static const staleAfter = Duration(minutes: 5);
+
+  /// 시세를 새로 받아야 하는가 — [staleAfter]보다 오래 안 받은 포트가 있으면.
+  ///
+  /// **받는 중이면 아니다.** 알림을 눌러 앱을 켜면 셸과 자산 탭이 둘 다
+  /// 부른다. 둘째가 또 받으려 들면 [refreshAll]은 그냥 돌아오고, 자산 탭은
+  /// 지난 갱신의 숫자로 「0종목 업데이트」 같은 엉뚱한 줄을 하나 더 띄운다.
+  bool needsRefresh([DateTime? now]) {
+    if (_refreshing || _portfolios.isEmpty) return false;
+    final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    return _portfolios.any((p) =>
+        p.lastUpdated == null ||
+        t - p.lastUpdated! > staleAfter.inMilliseconds);
+  }
+
   /// 자동 설정된 환율·주가를 모두 갱신하고, 끝나면 총자산을 하루 한 점 기록한다.
   ///
   /// 두 탭이 같은 동작을 하므로 화면이 아니라 여기에 둔다.

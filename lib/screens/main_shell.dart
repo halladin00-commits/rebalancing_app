@@ -87,7 +87,13 @@ class _MainShellState extends State<MainShell> {
           payload.substring(NotificationService.payloadStopPrefix.length)));
       return;
     }
-    // 장 마감 알림 — 자산 탭. 앱을 켜면 시세를 새로 받아 전일대비가 보인다.
+    // **시세부터 새로 받는다.** 자산 탭의 자동 새로고침은 앱을 새로 켤 때만
+    // 돈다 — 뒤에 떠 있던 앱으로 돌아오면 몇 시간 전 시세 그대로라, 알림의
+    // 수익률 · 허용 편차와 화면이 어긋났다(2026-12-10 검토). 결산 알림이 여는
+    // 진행 중인 주도 지금 가격으로 계산한다.
+    _listKey.currentState?.refreshIfStale();
+
+    // 장 마감 알림 — 자산 탭. 위에서 받은 시세로 전일대비가 보인다.
     if (NotificationService.marketOfPayload(payload) != null) {
       setState(() => _index = 0);
       return;

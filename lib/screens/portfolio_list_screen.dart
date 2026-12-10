@@ -68,7 +68,7 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
     super.initState();
     _loadHistory();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      _autoRefreshIfStale();
+      refreshIfStale();
       // 첫 화면을 막지 않도록 맨 뒤에 붙인다
       if (mounted) {
         await _loadLastMonthReturn(
@@ -83,13 +83,11 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
     super.dispose();
   }
 
-  void _autoRefreshIfStale() {
-    final portfolios = context.read<PortfolioProvider>().portfolios;
-    if (portfolios.isEmpty) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final isStale = portfolios.any(
-        (p) => p.lastUpdated == null || (now - p.lastUpdated!) > 5 * 60 * 1000);
-    if (isStale) _doRefreshAll();
+  /// 시세가 오래됐으면 새로 받는다 — 앱을 켤 때, 그리고 알림을 눌러 들어올
+  /// 때(셸이 부른다). 이 탭은 앱을 켤 때 한 번 만들어지고 마니, 뒤에 떠 있던
+  /// 앱으로 돌아오는 길에는 누가 불러 줘야 한다.
+  void refreshIfStale() {
+    if (context.read<PortfolioProvider>().needsRefresh()) _doRefreshAll();
   }
 
   Future<void> _doRefreshAll() async {
