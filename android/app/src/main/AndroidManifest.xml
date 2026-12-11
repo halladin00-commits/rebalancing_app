@@ -4,14 +4,15 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- 장 마감 알림의 뒤에서 도는 작업(workmanager)이 「포그라운드 서비스」 권한
-         두 개를 붙여 온다. 그건 몇 분씩 걸리는 긴 작업용이고, 우리 작업은 시세만
-         받고 몇 초 안에 끝난다 — 쓰지 않는 권한은 빼서 Play 권한 목록을 늘리지
-         않는다. 긴 작업(expedited·foregroundServiceConfig)을 쓰게 되면 되살릴 것. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
-        tools:node="remove"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE"
-        tools:node="remove"/>
+    <!-- 장 마감 알림의 시세 받기는 「급한 작업」(expedited)이다 — 절전이나 「드물게
+         쓰는 앱」으로 막힌 인터넷도 쓴다(2026-12-11). workmanager 플러그인은 급한
+         작업을 잡을 때 아래 두 권한이 매니페스트에 없으면 예외를 던진다 — 빼면
+         빌드도 실행도 멀쩡한데 알림만 안 온다. FOREGROUND_SERVICE_SHORT_SERVICE는
+         Play에 따로 신고할 필요가 없는 종류다(플러그인 문서).
+         플러그인이 이미 붙여 오지만, 예전에 뺐던 자리라 여기 적어 둔다.
+         `test/background_entry_test.dart`가 잡는다. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE"/>
     <!-- 화면을 세로로 고정하면 Play가 「세로 화면 필수」로 읽어 태블릿·크롬북 등에서
          설치를 막는다. 세로 고정은 유지하되 필수 조건은 아니라고 밝힌다. -->
     <uses-feature android:name="android.hardware.screen.portrait" android:required="false"/>

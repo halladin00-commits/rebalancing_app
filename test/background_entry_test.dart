@@ -24,9 +24,11 @@ void main() {
     expect(src, contains('Workmanager().initialize(backgroundDispatcher)'));
   });
 
-  test('쓰지 않는 포그라운드 서비스 권한은 뺀다', () {
-    // workmanager가 붙여 오는 권한. 긴 작업용이고 우리는 쓰지 않는다 —
-    // 남겨 두면 Play 권한 목록만 늘어난다. 긴 작업을 쓰게 되면 되살릴 것.
+  test('급한 작업에 필요한 포그라운드 서비스 권한을 빼지 않는다', () {
+    // 시세 받기는 급한 작업이다(2026-12-11). workmanager 플러그인은 급한 작업을
+    // 잡을 때 이 두 권한이 매니페스트에 없으면 예외를 던지고, 그 예외는 깨우기
+    // 작업 안에서 조용히 삼켜진다 — 빌드 · 실행은 멀쩡한데 알림만 안 온다.
+    // 예전 판은 Play 권한 목록을 줄이려고 이 둘을 뺐었다.
     final manifest =
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     for (final p in [
@@ -34,9 +36,15 @@ void main() {
       'android.permission.FOREGROUND_SERVICE_SHORT_SERVICE"',
     ]) {
       final at = manifest.indexOf(p);
-      expect(at, isNot(-1), reason: '$p 를 빼는 줄이 없다');
+      expect(at, isNot(-1), reason: '$p 가 매니페스트에 없다');
       final line = manifest.substring(at, manifest.indexOf('/>', at));
-      expect(line, contains('tools:node="remove"'), reason: p);
+      expect(line, isNot(contains('tools:node="remove"')), reason: p);
     }
+  });
+
+  test('입구가 두 단계(깨우기 · 시세 받기)를 다 받는다', () {
+    // 시세 받기를 입구가 모르면 깨우기만 돌고 알림은 안 온다
+    expect(src, contains('task == BackgroundCheck.fetchTask'));
+    expect(src, contains('BackgroundCheck.wake(market'));
   });
 }

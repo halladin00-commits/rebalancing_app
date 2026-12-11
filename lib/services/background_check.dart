@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
@@ -29,33 +32,105 @@ void backgroundDispatcher() {
       if (m.name == name) market = m;
     }
     if (market == null) return true;
+    if (task == BackgroundCheck.fetchTask) return BackgroundCheck.fetch(market);
     final session = DateTime.tryParse('${input?['session']}');
-    return BackgroundCheck.run(market, session: session);
+    return BackgroundCheck.wake(market, session: session);
   });
+}
+
+/// 안드로이드에 맡기는 작업 하나 — 이름 · 할 일 · 조건. 시험이 이것을 본다.
+class BgJob {
+  /// 같은 이름이 이미 잡혀 있으면(기다리거나 도는 중) 새로 잡지 않는다.
+  final String name;
+  final String task;
+  final Market market;
+
+  /// 장 날짜 열쇠 `2026-12-10`.
+  final String session;
+  final Duration delay;
+
+  /// 인터넷이 될 때만 돌린다.
+  final bool needsNetwork;
+
+  /// 급한 작업 — 절전이나 「드물게 쓰는 앱」으로 막힌 인터넷도 쓴다.
+  final bool expedited;
+
+  const BgJob({
+    required this.name,
+    required this.task,
+    required this.market,
+    required this.session,
+    required this.delay,
+    required this.needsNetwork,
+    required this.expedited,
+  });
+}
+
+/// 깨어났을 때 할 일.
+class WakePlan {
+  /// 시세를 받아 알릴 장. 없으면 볼 것이 없다(밤 · 다음 장이 열림 · 이미 봄 ·
+  /// 알림이 꺼짐).
+  final MarketSlot? fetch;
+
+  /// 다음에 깨울 장.
+  final MarketSlot next;
+
+  const WakePlan({required this.fetch, required this.next});
 }
 
 /// 장 마감 뒤에 시세를 받아 알림을 띄우는 일 (2026-12-09 사용자와 정함).
 ///
 /// 지금까지 시세는 앱을 열 때만 받았다. 여기서는 안드로이드에 「이 시각
-/// 이후, 인터넷이 될 때 깨워 달라」고 맡겨 둔다(`workmanager`). 절전 중이면
-/// 늦게 깰 수 있다 — 대개 폰을 집어 들 때 온다.
+/// 이후에 깨워 달라」고 맡겨 둔다(`workmanager`).
 ///
-/// 시장마다 **장 하나에 작업 하나**를 잡는다(이름 `mc_kr_2026-12-10`).
-/// 작업은 끝날 때 다음 장을 스스로 잡는다. 앱은 켤 때와 포트를 저장할 때
-/// [sync]로 맞춘다 — 끊긴 사슬도 그때 다시 잇는다.
+/// **두 단계로 나눈다 (2026-12-11).** 처음에는 작업 하나에 「인터넷이 될 때」
+/// 조건을 걸었다. 그런데 안드로이드는 폰이 절전 대기에 들었거나 이 앱을
+/// 「드물게 쓰는 앱」으로 분류하면 앱이 뒤에서 인터넷을 못 쓰게 막고, 보통
+/// 작업은 그 막음을 넘지 못한다. 작업이 인터넷을 기다리며 멈춰 있다가 앱을
+/// 열자 그제야 돌았다(사용자 폰, 미국장 9시 알림). 알림만 보고 앱은 잘 안
+/// 여는 사람일수록 이렇게 된다 — 이 기능을 가장 반길 사람이다.
+///
+/// 1. **깨우기**([wakeJob]) — 알림 시각에 깬다. 인터넷 조건이 없어 막혀 있어도
+///    돈다. 시세는 받지 않고, 시세 받기를 넘기고, 다음 장을 잡는다.
+/// 2. **시세 받기**([fetchJob]) — 안드로이드 12+에서는 **급한 작업**이다. 급한
+///    작업은 절전 · 「드물게 쓰는 앱」으로 막힌 인터넷도 쓴다(안드로이드 원본
+///    `ConnectivityController`). 급한 작업을 쓰려면 매니페스트에 포그라운드
+///    서비스 권한 둘이 있어야 한다 — 플러그인이 없으면 예외를 던진다.
+///
+/// 남는 한계: 폰이 오래 가만히 있으면(깊은 절전) 깨우기도 폰을 집어 들 때까지
+/// 밀릴 수 있다. 그때도 앱을 열 필요 없이 폰을 켜면 온다. 정각까지 맞추려면
+/// 안드로이드 알람이 필요하다 — 써 보고 정하기로 했다(2026-12-11).
+///
+/// 시장마다 **장 하나에 깨우기 하나**를 잡는다(이름 `mc_kr_2026-12-10`).
+/// 깨우기는 다음 장을 스스로 잡는다. 앱은 켤 때와 포트를 저장할 때 [sync]로
+/// 맞춘다 — 끊긴 사슬도 그때 다시 잇는다.
 class BackgroundCheck {
   BackgroundCheck._();
 
-  static const _taskName = 'market_close';
+  /// 1단계 깨우기. 이름은 예전 그대로 — 예전 판이 잡아 둔 작업도 이 길로 온다.
+  static const wakeTask = 'market_close';
+
+  /// 2단계 시세 받기.
+  static const fetchTask = 'market_close_fetch';
 
   static String _tag(Market m) => 'mc_${m.name}';
 
-  /// 연결 문제로 몇 번까지 다시 해 보나 (15분 간격). 그래도 안 되면 그날은
+  /// 연결 문제로 몇 번까지 해 보나 (15분 간격). 그래도 안 되면 그날은
   /// 건너뛴다 — **틀린 숫자를 보내지 않는다.**
   static const maxTries = 4;
 
+  /// 다시 해 볼 때까지 기다리는 시간 — 일찍 깼을 때도, 연결 문제일 때도.
+  static const retryAfter = Duration(minutes: 15);
+
   static String _lastKey(Market m) => 'mc_last_${m.name}';
   static String _triesKey(Market m) => 'mc_tries_${m.name}';
+  static String _driftLastKey(Market m) => 'drift_last_${m.name}';
+  static const _driftMemoKey = 'drift_alerted_v1';
+
+  /// 작업을 잡는 방식이 바뀐 판. 예전 판이 잡아 둔 깨우기에는 인터넷 조건이
+  /// 걸려 있어 절전에 막힌다 — 처음 맞출 때 한 번 새 것으로 갈아 끼운다.
+  static const _jobsVersionKey = 'mc_jobs_version';
+  static const _jobsVersion = 2;
 
   static Future<void>? _initializing;
 
@@ -82,6 +157,80 @@ class BackgroundCheck {
           NotificationService.driftOn(prefs)) &&
       MarketClose.holds(portfolios, m);
 
+  /// 깨우기 — **인터넷 조건을 걸지 않는다.** 걸면 인터넷이 막힌 동안 깨지도
+  /// 못하고, 앱을 열어야 풀린다(2026-12-11 사용자 폰).
+  ///
+  /// [retry]는 연결 문제로 다시 깨우는 몇 번째인가 — 이름이 겹치면 새로 잡히지
+  /// 않으므로 번호를 붙인다.
+  static BgJob wakeJob(Market m, String session, Duration delay,
+          {int retry = 0}) =>
+      BgJob(
+        name: retry == 0
+            ? '${_tag(m)}_$session'
+            : '${_tag(m)}_${session}_r$retry',
+        task: wakeTask,
+        market: m,
+        session: session,
+        delay: delay.isNegative ? Duration.zero : delay,
+        needsNetwork: false,
+        expedited: false,
+      );
+
+  /// 시세 받기 — 인터넷이 될 때. [expedite]면 급한 작업(안드로이드 12+).
+  static BgJob fetchJob(Market m, String session, {required bool expedite}) =>
+      BgJob(
+        name: '${_tag(m)}_${session}_fetch',
+        task: fetchTask,
+        market: m,
+        session: session,
+        delay: Duration.zero,
+        needsNetwork: true,
+        expedited: expedite,
+      );
+
+  /// [job]을 안드로이드에 맡긴다. [replace]면 같은 이름의 작업을 갈아 끼운다.
+  @visibleForTesting
+  static Future<void> enqueue(BgJob job, {bool replace = false}) =>
+      Workmanager().registerOneOffTask(
+        job.name,
+        job.task,
+        tag: _tag(job.market),
+        inputData: {'market': job.market.name, 'session': job.session},
+        initialDelay: job.delay,
+        constraints: Constraints(
+          networkType:
+              job.needsNetwork ? NetworkType.connected : NetworkType.notRequired,
+        ),
+        existingWorkPolicy:
+            replace ? ExistingWorkPolicy.replace : ExistingWorkPolicy.keep,
+        // 깨우기가 「일찍 깼다」로 거짓을 돌려주면 15분 뒤 다시 깬다. 시세
+        // 받기는 늘 참을 돌려준다(다시 할 때는 깨우기부터 — [fetch]).
+        backoffPolicy: job.expedited ? null : BackoffPolicy.linear,
+        backoffPolicyDelay: job.expedited ? null : retryAfter,
+        expedited: job.expedited,
+        // 급한 작업 몫을 다 쓴 날은 보통 작업으로라도 돈다
+        outOfQuotaPolicy: job.expedited
+            ? OutOfQuotaPolicy.runAsNonExpeditedWorkRequest
+            : null,
+      );
+
+  static bool? _expedite;
+
+  /// 급한 작업은 안드로이드 12(API 31)부터. 그 아래에서는 알림을 띄우는
+  /// 포그라운드 서비스로 돌려야 하는데 이 플러그인은 그 알림을 만들지 않아
+  /// 작업이 실패한다 — 보통 작업으로 둔다(예전처럼 인터넷을 기다린다).
+  static Future<bool> _canExpedite() async {
+    final known = _expedite;
+    if (known != null) return known;
+    try {
+      if (!Platform.isAndroid) return _expedite = false;
+      final info = await DeviceInfoPlugin().androidInfo;
+      return _expedite = info.version.sdkInt >= 31;
+    } catch (_) {
+      return false; // 다음에 다시 물어본다
+    }
+  }
+
   /// 이 앱 실행 안에서 마지막으로 맞춘 상태. 같으면 다시 부르지 않는다 —
   /// 포트를 저장할 때마다 불리기 때문이다.
   static final _synced = <Market, bool>{};
@@ -100,43 +249,80 @@ class BackgroundCheck {
       final now = tz.TZDateTime.now(tz.local);
       // 휴대폰에서 알림을 꺼 뒀으면 깨워 봐야 띄울 수 없다
       final granted = await NotificationService.isGranted();
+      final upgrade = (prefs.getInt(_jobsVersionKey) ?? 1) < _jobsVersion;
       for (final m in Market.values) {
         final want = granted && wants(prefs, pfs, m);
         if (_synced[m] == want) continue;
         if (want) {
-          await _register(m, MarketClose.next(m, now), now);
+          await _register(m, MarketClose.next(m, now), now, replace: upgrade);
         } else {
           await Workmanager().cancelByTag(_tag(m));
         }
         _synced[m] = want;
       }
+      if (upgrade) await prefs.setInt(_jobsVersionKey, _jobsVersion);
     } catch (_) {
       _synced.clear();
     }
   }
 
-  /// 장 하나의 작업을 잡는다. 같은 장이 이미 잡혀 있으면 그대로 둔다.
-  static Future<void> _register(
-      Market m, MarketSlot slot, tz.TZDateTime now) async {
-    final key = MarketClose.dayKey(slot.session);
-    final delay = slot.at.difference(now);
-    await Workmanager().registerOneOffTask(
-      '${_tag(m)}_$key',
-      _taskName,
-      tag: _tag(m),
-      inputData: {'market': m.name, 'session': key},
-      initialDelay: delay.isNegative ? Duration.zero : delay,
-      constraints: Constraints(networkType: NetworkType.connected),
-      existingWorkPolicy: ExistingWorkPolicy.keep,
-      backoffPolicy: BackoffPolicy.linear,
-      backoffPolicyDelay: const Duration(minutes: 15),
+  /// 장 하나의 깨우기를 잡는다. 같은 장이 이미 잡혀 있으면 그대로 둔다.
+  static Future<void> _register(Market m, MarketSlot slot, tz.TZDateTime now,
+          {bool replace = false}) =>
+      enqueue(
+        wakeJob(m, MarketClose.dayKey(slot.session), slot.at.difference(now)),
+        replace: replace,
+      );
+
+  /// 깨어났을 때 할 일. null이면 **일찍 깼다** — 다시 깨워야 한다.
+  ///
+  /// [session]은 이 깨우기가 잡힌 장. 일찍 깼으면(시계가 맞춰졌거나 시간대가
+  /// 바뀌었다) 여기서 넘어가면 그 장을 놓치고, 자기와 같은 이름이라 다시
+  /// 잡지도 못한다. 늦게 깼으면 무엇을 알릴지 시각에서 다시 정한다 —
+  /// [MarketClose.latestDue].
+  static WakePlan? planWake(Market m, DateTime? session,
+      SharedPreferences prefs, tz.TZDateTime now) {
+    if (session != null &&
+        MarketClose.notifyAt(m, session, now.location).isAfter(now)) {
+      return null;
+    }
+    final due = MarketClose.latestDue(m, now);
+    var handled = session;
+    if (handled == null || due.session.isAfter(handled)) handled = due.session;
+    return WakePlan(
+      fetch: pending(m, due, prefs, now) ? due : null,
+      // 그 **다음** 장 — 자기와 같은 장을 다시 잡으면 아무 일도 안 일어나
+      // 사슬이 끊긴다([MarketClose.next])
+      next: MarketClose.next(m, now, after: handled),
     );
   }
 
-  /// 작업 하나. 거짓을 돌려주면 안드로이드가 15분 뒤 다시 부른다.
+  /// [due] 장에 아직 할 일이 있나.
   ///
-  /// [session]은 이 작업이 잡힌 장. 끝날 때 그 **다음** 장을 잡는다.
-  static Future<bool> run(Market m, {DateTime? session}) async {
+  /// 절전으로 밤까지 밀린 작업 — 밤에는 보내지 않는다. 다음 장이 이미 열린
+  /// 뒤라면 시세에 두 장이 섞여 틀린 숫자가 나온다. 둘 다 그 장은 건너뛴다.
+  /// 이미 보냈거나 쉬는 날로 확인한 장도 다시 보지 않는다 — 작업이 두 번
+  /// 돌아도 알림은 한 번만 온다.
+  static bool pending(Market m, MarketSlot due, SharedPreferences prefs,
+      tz.TZDateTime now) {
+    if (!MarketClose.canSendNow(m, due, now)) return false;
+    final key = MarketClose.dayKey(due.session);
+    return _closeDue(m, prefs, key) || _driftDue(m, prefs, key);
+  }
+
+  static bool _closeDue(Market m, SharedPreferences prefs, String key) =>
+      NotificationService.marketCloseOn(prefs, m) &&
+      prefs.getString(_lastKey(m)) != key;
+
+  static bool _driftDue(Market m, SharedPreferences prefs, String key) =>
+      NotificationService.driftOn(prefs) &&
+      prefs.getString(_driftLastKey(m)) != key;
+
+  /// 1단계 깨우기. **시세는 여기서 받지 않는다** — 이 작업은 인터넷이 막혀
+  /// 있을 수 있다. 시세 받기를 넘기고 다음 장을 잡는다.
+  ///
+  /// 거짓을 돌려주면 안드로이드가 15분 뒤 다시 깨운다(일찍 깼을 때).
+  static Future<bool> wake(Market m, {DateTime? session}) async {
     await LocalTime.ensure();
     final prefs = await SharedPreferences.getInstance();
     // 앱과 다른 곳에서 돈 작업이 남긴 값까지 읽는다(이미 보낸 장 등)
@@ -146,51 +332,73 @@ class BackgroundCheck {
     if (!wants(prefs, portfolios, m)) return true;
 
     final now = tz.TZDateTime.now(tz.local);
-    // 일찍 깼다(시계가 맞춰졌거나 시간대가 바뀌었다) — 조금 뒤 다시.
-    // 여기서 넘어가면 그 장을 놓치고, 자기와 같은 이름이라 다시 잡지도 못한다.
-    if (session != null &&
-        MarketClose.notifyAt(m, session, tz.local).isAfter(now)) {
-      return false;
-    }
-    var handled = session;
+    final WakePlan? plan;
     try {
-      final due = MarketClose.latestDue(m, now);
-      if (handled == null || due.session.isAfter(handled)) {
-        handled = due.session;
-      }
-      if (await _check(m, due, prefs, portfolios, now)) return false;
+      plan = planWake(m, session, prefs, now);
     } catch (_) {
-      // 한 번 실패로 사슬이 끊기면 다음 날부터 알림이 영영 안 온다 —
-      // 아래에서 다음 장을 잡는 것은 꼭 한다.
+      return true; // 2주 안에 장이 없다 — 있을 수 없는 일. 앱이 다시 잇는다
+    }
+    if (plan == null) return false;
+    final fetchAt = plan.fetch;
+    if (fetchAt != null) {
+      try {
+        await enqueue(fetchJob(m, MarketClose.dayKey(fetchAt.session),
+            expedite: await _canExpedite()));
+      } catch (_) {
+        // 못 넘기면 그 장은 놓친다. 사슬은 아래에서 꼭 잇는다
+      }
     }
     try {
-      await _register(m, MarketClose.next(m, now, after: handled), now);
+      await _register(m, plan.next, now);
     } catch (_) {
       // 못 잡으면 앱을 켤 때 [sync]가 다시 잇는다
     }
     return true;
   }
 
-  /// [due] 장을 알린다. **참이면 다시 해 본다**(연결 문제).
+  /// 2단계 시세 받기 — 받아서 알린다.
+  ///
+  /// **늘 참을 돌려준다.** 연결 문제로 다시 해야 하면 **깨우기부터** 15분 뒤로
+  /// 다시 잡는다. 급한 작업을 안드로이드에 다시 맡기면 보통 작업으로 돌아가
+  /// 막힌 인터넷을 또 기다리기 때문이다.
+  ///
+  /// 무엇을 알릴지는 지금 시각에서 다시 정한다 — 깨우기와 사이가 벌어졌을 수
+  /// 있다(급한 작업 몫을 다 써서 보통 작업으로 밀린 날).
+  static Future<bool> fetch(Market m) async {
+    await LocalTime.ensure();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final portfolios = await StorageService.loadPortfolios();
+    if (!wants(prefs, portfolios, m)) return true;
+
+    final now = tz.TZDateTime.now(tz.local);
+    try {
+      final due = MarketClose.latestDue(m, now);
+      final tries = await _check(m, due, prefs, portfolios, now);
+      if (tries != null) {
+        await enqueue(wakeJob(m, MarketClose.dayKey(due.session), retryAfter,
+            retry: tries));
+      }
+    } catch (_) {
+      // 이번 장은 놓친다 — 다음 장은 깨우기가 이미 잡아 뒀다
+    }
+    return true;
+  }
+
+  /// [due] 장을 알린다. 연결 문제로 **다시 해 봐야 하면 지금까지 몇 번 했는지**를
+  /// 돌려준다. null이면 끝이다 — 보냈거나, 볼 것이 없거나, 몇 번 해도 안 돼
+  /// 그날을 건너뛰었다.
   ///
   /// 장 마감 알림과 허용 편차 알림을 같이 본다 — 시세는 한 번만 받는다.
-  static Future<bool> _check(Market m, MarketSlot due, SharedPreferences prefs,
+  static Future<int?> _check(Market m, MarketSlot due, SharedPreferences prefs,
       List<Portfolio> portfolios, tz.TZDateTime now) async {
-    // 절전으로 밤까지 밀린 작업 — 밤에는 보내지 않는다. 다음 장이 이미 열린
-    // 뒤라면 시세에 두 장이 섞여 틀린 숫자가 나온다. 둘 다 그 장은 건너뛴다.
-    if (!MarketClose.canSendNow(m, due, now)) return false;
-
+    if (!pending(m, due, prefs, now)) return null;
     final key = MarketClose.dayKey(due.session);
-    // 이미 보냈거나 쉬는 날로 확인한 장은 다시 보지 않는다 — 작업이 두 번
-    // 돌아도 알림은 한 번만 온다.
-    final closeDue = NotificationService.marketCloseOn(prefs, m) &&
-        prefs.getString(_lastKey(m)) != key;
-    final driftDue = NotificationService.driftOn(prefs) &&
-        prefs.getString(_driftLastKey(m)) != key;
-    if (!closeDue && !driftDue) return false;
+    final closeDue = _closeDue(m, prefs, key);
+    final driftDue = _driftDue(m, prefs, key);
 
     await NotificationService.ensureReady();
-    if (!await NotificationService.isGranted()) return false;
+    if (!await NotificationService.isGranted()) return null;
 
     // 허용 편차는 그 시장 종목이 든 포트의 **모든** 종목 시세가 있어야 잰다
     final watched =
@@ -206,10 +414,11 @@ class BackgroundCheck {
     }
     if (MarketClose.needsRetry(results.values) ||
         (rate != null && !rate.ok && rate.kind == ApiErrorKind.network)) {
-      if (await _bumpTries(prefs, m, key) < maxTries) return true;
+      final tries = await _bumpTries(prefs, m, key);
+      if (tries < maxTries) return tries;
       await prefs.setString(_lastKey(m), key);
       await prefs.setString(_driftLastKey(m), key);
-      return false;
+      return null;
     }
 
     final quotes = <String, StockPriceData>{
@@ -232,11 +441,8 @@ class BackgroundCheck {
             rate != null && rate.ok ? rate.data : null, prefs, now, isKo);
       }
     }
-    return false;
+    return null;
   }
-
-  static String _driftLastKey(Market m) => 'drift_last_${m.name}';
-  static const _driftMemoKey = 'drift_alerted_v1';
 
   /// 포트마다 새로 벗어난 종목이 있는지 보고 알린다 — 판정은 [DriftAlert].
   static Future<void> _checkDrift(
