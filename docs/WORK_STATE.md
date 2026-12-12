@@ -101,7 +101,8 @@
         `am stack remove <taskId>`로 재현 — exit-info가 REMOVE TASK) 둘 다 전 판에서 나오고 새 판에서 사라짐.
         새 판 첫 시작에 `WorkDbHygiene: dropped 2 finished job ids`
       - [ ] **폰: 앱을 안 연 채로** 12-14(월) 16시 국내장 · 12-15(화) 9시 미국장이 오는지, 찍힌 시각. 작업이 프로세스를
-            직접 띄우는 실제 경우는 이때 처음 본다. 안 오면 앱을 열기 전에 USB로 연결 → `dumpsys jobscheduler`의
+            직접 띄우는 실제 경우는 이때 처음 본다. 사용자는 폰을 계속 연결해 둘 수 없다 — 안 오면 검토판을 연 채 두지
+            말고 **그날 안에** PC에 연결(작업 세션 기록이 하루쯤 남는다) → `dumpsys jobscheduler`의
             `Timer<REG>`/`Timer<EJ>` 세션 · `canceled`, 진단 방송 로그(메모리 project_workmanager_reconcile_race)
 - [ ] **사용자 폰 며칠(평일 · 주말)** — **검토판 20261212a**(20261211a + 위 기록 정리). 아래는 그 전 판 기록 —
       **검토판 20261210d**(b에 위 검토 고침 + 사용자 결정 둘) (`rebalancing-builds` 릴리즈, 1.4.0(21) 코드에
