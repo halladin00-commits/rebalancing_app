@@ -96,7 +96,7 @@
       **앱이 뜰 때 부품보다 먼저 기록을 정리**(사용자 결정, `89b04d3`) — `RebalancingApplication.kt`,
       `test/work_db_hygiene_test.dart`(시험 4개, WorkManager 2.11.2 고정 확인 포함). DECISIONS 「2026-12-12」.
       **검토판 20261212a**(versionCode **4026** — `--build-number=2026`을 줘서 2×1000+2026이 됐다. **다음 검토판은
-      `--build-number=2027` 이상**) — 폰에 adb로 직접 설치, `rebalancing-builds`에는 안 올림
+      `--build-number=2027` 이상**) — 폰에 adb로 직접 설치, `rebalancing-builds` 릴리즈 `20261212a`에도 올림
       - 폰에서 전 판 → 새 판 비교: 「Reconciling jobs」 · 「Application was force-stopped」(밀어 닫기는
         `am stack remove <taskId>`로 재현 — exit-info가 REMOVE TASK) 둘 다 전 판에서 나오고 새 판에서 사라짐.
         새 판 첫 시작에 `WorkDbHygiene: dropped 2 finished job ids`
