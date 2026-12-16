@@ -1,7 +1,7 @@
 name: rebalancing_app
 description: 포트폴리오 리밸런싱 계산 앱
 publish_to: 'none'
-version: 1.4.0+21
+version: 1.5.0+22
 
 environment:
   sdk: '>=3.2.0 <4.0.0'

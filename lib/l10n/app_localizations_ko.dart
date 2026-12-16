@@ -1600,7 +1600,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get whatsNewLabel => '새 기능';
 
   @override
-  String get whatsNewAvgCalc => '물타기 · 평단가 계산기';
+  String get whatsNewMarketAlerts => '장 마감 · 허용 편차 알림';
 
   @override
   String get noticesCurrent => '지금 쓰는 판';

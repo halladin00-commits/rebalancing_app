@@ -1,5 +1,58 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12",
+    "action": "notif_settings",
+    "ko": {
+      "title": "장 마감 · 허용 편차 알림",
+      "button": "알림 설정 보기",
+      "sections": [
+        {
+          "emoji": "✨",
+          "name": "새로워진 것",
+          "items": [
+            "장 마감 알림: 국내장 · 미국장이 끝나면 내 종목의 그날 수익률을 알려 드립니다. 앱을 열지 않아도 옵니다",
+            "국내장은 오후 4시쯤, 미국장은 아침 9시쯤 옵니다. 장이 쉰 날은 보내지 않고, 절전 상태에 따라 조금 늦을 수 있습니다",
+            "허용 편차 알림: 비중이 허용 범위를 새로 벗어나면 장이 끝난 뒤 그날 한 번 알려 드립니다. 누르면 그 포트폴리오의 리밸런싱 화면이 열립니다. 이미 벗어나 있던 종목은 처음에 한 번 알려 드립니다",
+            "알림의 「그만 받기」는 그 알림만 끕니다. 더보기에서 다시 켤 수 있습니다",
+            "알림을 누르거나 앱으로 돌아오면 시세를 새로 받습니다"
+          ]
+        },
+        {
+          "emoji": "🔧",
+          "name": "바뀐 것",
+          "items": [
+            "앱 알림을 하나라도 켜 두셨다면 새 알림 둘도 켜진 채로 시작합니다"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "title": "Market close & tolerance alerts",
+      "button": "See notification settings",
+      "sections": [
+        {
+          "emoji": "✨",
+          "name": "New",
+          "items": [
+            "Market close alerts: your holdings' daily return after the Korean or US close, app open or not",
+            "30 min after the close (9 AM if at night). None on holidays; battery saving may delay them",
+            "Tolerance alerts: once after the close when a holding first leaves its tolerance. Tap to rebalance",
+            "\"Stop these\" turns off only that alert (back on in More)",
+            "Prices refresh when you return to the app"
+          ]
+        },
+        {
+          "emoji": "🔧",
+          "name": "Changed",
+          "items": [
+            "Both start on if any app reminder was on"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12",
     "action": "avg_calc",

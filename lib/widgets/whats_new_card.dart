@@ -26,13 +26,17 @@ class WhatsNew {
   /// 알린다 — 1.3.0을 열어 보지 않고 다음 판으로 건너뛴 사람은 배당 띠
   /// 대신 이것을 본다. 배당은 결산 화면에 늘 보이고, 계산기는 들어가는
   /// 곳(종목 화면 · 더보기)을 알려 줘야 찾는다.
-  static const current = 'avg_calc_2026_12';
+  ///
+  /// 2026-12-15: 1.5.0 장 마감 · 허용 편차 알림으로 바꿨다. 알림은 가 볼
+  /// 화면이 없고 기본으로 켜진다 — 「켜져 있다 · 끄려면 여기」를 공지사항의
+  /// 「알림 설정 보기」 버튼이 알린다.
+  static const current = 'market_alerts_2026_12';
 
   /// 띠가 알리는 판. 띠를 누르면 **공지사항이 이 판을 펼친 채** 열리고, 그
   /// 판 카드의 버튼으로 기능까지 간다(2026-12-09 사용자 제안). 띠에는 설명
   /// 자리가 없어서, 바로 기능으로 보내면 그 판의 「바뀐 것」을 아무도 못 본다
   /// (1.4.0의 평단가 이동평균법이 그랬다). [current]와 같이 바꾼다.
-  static const version = '1.4.0';
+  static const version = '1.5.0';
 
   static const _seenKey = 'whats_new_seen_v1';
 
@@ -134,7 +138,7 @@ class _WhatsNewCardState extends State<WhatsNewCard> {
                     alignment: Alignment.centerLeft,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(l10n.whatsNewAvgCalc,
+                      child: Text(l10n.whatsNewMarketAlerts,
                           maxLines: 1,
                           style: TextStyle(
                               fontSize: 13.5,

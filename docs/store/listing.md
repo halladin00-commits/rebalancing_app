@@ -1,4 +1,4 @@
-# Play Console 스토어 등록정보 (v1.4.0 — 2026-12-09 출시)
+# Play Console 스토어 등록정보 (v1.5.0 — 출시 준비 2026-12-15)
 
 지금 스토어에 올라가 있는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
@@ -23,7 +23,7 @@
   `<b>…</b>`이지만 `■` 기호로 충분해 안 씁니다.
 - **영어는 번역이 아닙니다.** 영어 독자는 한국어판을 보지 않습니다. 영어로
   자연스럽게 다시 썼고, 용어는 앱 영어 화면을 따릅니다(결산 = **Returns**,
-  허용 편차 = **threshold**, 벗어남 = **drift**).
+  허용 편차 = **tolerance**, 벗어남 = **drift**).
 - **증권사 이름과 「14곳」 같은 숫자는 쓰지 않습니다.** 증권사가 화면을
   바꾸면 안 읽히는 곳이 생기고, 내건 숫자가 틀리면 별점 1개가 됩니다. 남의
   상표를 설명에 쓰는 것도 Play가 문제 삼을 수 있습니다.
@@ -36,28 +36,30 @@ Play Console 「출시 노트」 칸에 상자째 붙입니다. `<ko-KR>` 같은
 
 ```
 <ko-KR>
-v1.4.0 — 물타기 · 평단가 계산기
+v1.5.0 — 장 마감 · 허용 편차 알림
 
 ✨ 새로워진 것
-• 물타기 · 평단가 계산기: 몇 주를 더 사면 평단가가 얼마가 되는지, 평단가를 목표까지 낮추려면 몇 주가 필요한지 바로 계산합니다
-• 종목 화면의 「더 사면 평단가는?」을 누르면 그 종목 숫자가 채워진 채 열리고, 「이대로 거래 기록」으로 바로 기록합니다. 더보기 「도구」에서도 엽니다
-• 종목 화면의 거래 내역 맨 아래에서 바로 거래를 추가합니다
-• 더보기 「공지사항」에서 판마다 바뀐 내용을 봅니다
+• 장 마감 알림: 국내장 · 미국장이 끝나면 내 종목의 그날 수익률을 알려 드립니다. 앱을 열지 않아도 옵니다
+• 국내장은 오후 4시쯤, 미국장은 아침 9시쯤 옵니다. 장이 쉰 날은 보내지 않고, 절전 상태에 따라 조금 늦을 수 있습니다
+• 허용 편차 알림: 비중이 허용 범위를 새로 벗어나면 장이 끝난 뒤 그날 한 번 알려 드립니다. 누르면 그 포트폴리오의 리밸런싱 화면이 열립니다. 이미 벗어나 있던 종목은 처음에 한 번 알려 드립니다
+• 알림의 「그만 받기」는 그 알림만 끕니다. 더보기에서 다시 켤 수 있습니다
+• 알림을 누르거나 앱으로 돌아오면 시세를 새로 받습니다
 
 🔧 바뀐 것
-• 평단가를 증권사와 같은 이동평균법으로 계산합니다. 판 뒤에 다시 산 종목은 평단가와 평가손익이 달라질 수 있습니다
+• 앱 알림을 하나라도 켜 두셨다면 새 알림 둘도 켜진 채로 시작합니다
 </ko-KR>
 <en-US>
-v1.4.0 — Average cost calculator
+v1.5.0 — Market close & tolerance alerts
 
 ✨ New
-• Average cost calculator: see your new average before buying more, or the shares needed to reach a target
-• Open it from a holding ("What if I buy more?") with its numbers filled in; record the trade in one tap. Also in More › Tools
-• Add a trade from the bottom of a holding's history
-• Release notes in More › Notices
+• Market close alerts: your holdings' daily return after the Korean or US close, app open or not
+• 30 min after the close (9 AM if at night). None on holidays; battery saving may delay them
+• Tolerance alerts: once after the close when a holding first leaves its tolerance. Tap to rebalance
+• "Stop these" turns off only that alert (back on in More)
+• Prices refresh when you return to the app
 
 🔧 Changed
-• Average cost now uses the moving-average method brokers use. If you sold and bought back, your average and gain may change
+• Both start on if any app reminder was on
 </en-US>
 ```
 
@@ -65,8 +67,10 @@ v1.4.0 — Average cost calculator
   고칠 때는 JSON을 고치고 `python tools/release_notes.py`로 이 상자를 다시 만듭니다.
   상자를 손으로 고치면 `check_listing.py`가 잡습니다.
 - **「바뀐 것」을 빼지 않습니다.** 쓰던 분의 숫자가 어제와 달라지는 변경은 적어 두지 않으면 버그로 읽힙니다.
-- v1.4.0: 평단가 줄(이동평균법)은 꼭 남깁니다. 판 적이 있는 종목은 업데이트 뒤 평단가가 바뀝니다.
-- 업데이트한 분에게는 첫 화면에 「새 기능 · 물타기 · 평단가 계산기」 띠가 한 번 뜹니다.
+- v1.5.0: 「바뀐 것」(새 알림이 켜진 채로 시작)은 꼭 남깁니다. 기본으로 켜되 몰래 켜지는 않는다는
+  조건입니다(docs/DECISIONS.md 2026-12-10).
+- 영어는 500자에 맞추느라 「이미 벗어나 있던 종목은 처음 한 번」을 뺐습니다.
+- 업데이트한 분에게는 첫 화면에 「새 기능 · 장 마감 · 허용 편차 알림」 띠가 한 번 뜹니다.
 
 ---
 
@@ -159,6 +163,8 @@ v1.4.0 — Average cost calculator
 
 ■ 알림
 
+• 국내장·미국장이 끝나면 내 종목의 그날 수익률을 알려드립니다. 앱을 열지 않아도 옵니다
+• 비중이 허용 범위를 새로 벗어나면 그날 한 번 알려드립니다
 • 정해 둔 날에 비중이 얼마나 벌어졌는지 알려드립니다
 • 월·분기·연이 끝나면 그 기간 수익률을 알려드립니다
 • 알림은 기기 안에서 만들어집니다. 광고나 홍보는 보내지 않습니다
@@ -264,7 +270,7 @@ Covers listings in Korea and the United States.
 ■ Rebalancing
 
 • Set a target weight per holding and see how far each one has drifted
-• Only holdings past your threshold are flagged — small drift is left alone
+• Only holdings past your tolerance are flagged — small drift is left alone
 • Get the actual number of shares to buy or sell
 • Exchange rates and trading fees are built into the math
 • Putting money in or taking some out? The plan is calculated around it
@@ -290,11 +296,13 @@ Covers listings in Korea and the United States.
 • Turn your assets, an adjustment plan, a period's returns, or a single holding into one image
 
 
-■ Reminders
+■ Alerts
 
+• After the Korean or US market closes, see your holdings' return for the day, even with the app closed
+• Hear once on the day a holding first drifts past your tolerance
 • On the days you pick, hear how far your weights have drifted
 • When a month, quarter or year closes, hear what that period returned
-• Reminders are built on your device. Nothing promotional is ever sent
+• Alerts are built on your device. Nothing promotional is ever sent
 
 
 ■ Who it's for

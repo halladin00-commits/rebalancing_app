@@ -1674,7 +1674,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewLabel => 'New';
 
   @override
-  String get whatsNewAvgCalc => 'Average cost calculator';
+  String get whatsNewMarketAlerts => 'Market close & tolerance alerts';
 
   @override
   String get noticesCurrent => 'Your version';
