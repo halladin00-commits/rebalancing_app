@@ -32,7 +32,8 @@
 - [x] 판 올림(`pubspec` 1.5.0+22 · `lib/app_info.dart`) · 공지 원고(`assets/release_notes.json`, ko 405 · en 495 / 500) ·
       `WhatsNew`(`market_alerts_2026_12` · 1.5.0) · 띠 문구 `whatsNewMarketAlerts` · `docs/store/listing.md`(출시 노트 상자,
       ■ 알림 두 줄 · 영어 ■ Alerts, 영어 용어 threshold → tolerance — 앱 영어 화면이 Tolerance). 시험 867/867
-- [ ] **사용자 문구 확인** → 스토어 AAB(`$env:GRADLE_USER_HOME=D:\gradle_fresh`) → `rebalancing-builds`에 `store-1.5.0-22`
+- [x] 스토어 AAB (2026-12-16, `55a33ae`) — 업로드 키 서명 · versionCode 22 확인, `rebalancing-builds` 릴리즈 `store-1.5.0-22`
+- [ ] **사용자가 Play Console에 올림** — 출시 노트 · 자세한 설명(한 · 영)은 `listing.md` 상자째
 - [ ] Play Console에서 포그라운드 서비스(shortService) 신고를 묻는지 — 물으면 사용자가 알려 줌(DECISIONS 12-11)
 - [ ] 출시 2~3일 뒤 vitals · 리뷰
 
