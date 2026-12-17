@@ -229,6 +229,24 @@ void main() {
       });
     }
 
+    // 시험 글꼴은 글자마다 1em이라 실제보다 넓다 — 한 줄에 다 들어가는 폭에서
+    // 본다(실기기 411dp는 한 줄로 들어간다).
+    testWidgets('결론 두 줄의 허용 폭은 오른쪽 끝에 맞춘다', (t) async {
+      const width = 640.0;
+      await pump(t, (_) => const RebalanceProposalScreen(portfolioId: 'p'),
+          size: const Size(width, 2000));
+      // 한 줄에 들어갔는지 — 숫자와 허용 폭이 같은 높이
+      final num5 = t.getCenter(find.text('+2.46%p  →  −0.03%p')).dy;
+      final tol5 = t.getCenter(find.text('허용 ±5%p')).dy;
+      expect(tol5, closeTo(num5, 4));
+      // 두 줄의 허용 폭 끝이 같고, 카드 오른쪽 끝에 붙는다. 예전에는
+      // Column 안의 Wrap이 제 내용 폭으로 줄어 숫자 바로 옆에 붙었다.
+      final right5 = t.getTopRight(find.text('허용 ±5%p')).dx;
+      final right10 = t.getTopRight(find.text('허용 ±10%p')).dx;
+      expect(right5, closeTo(right10, 0.5));
+      expect(right5, greaterThan(width - 60));
+    });
+
     testWidgets('주식 · 금을 끄면 채권 안에서만 맞춘다', (t) async {
       await pump(t, (_) => const RebalanceProposalScreen(portfolioId: 'p'),
           size: const Size(390, 2000));
