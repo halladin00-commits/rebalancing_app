@@ -226,14 +226,16 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
     final example = _entries.isEmpty ? 0.0 : _valueOf(_entries.first.key);
     final lo = (example - th).clamp(0, 100);
     final hi = (example + th).clamp(0, 100);
+    // 문장마다 줄을 나눈다 — 한 덩어리로 두면 「사이면」이 「사 / 이면」으로
+    // 갈라진다(에뮬레이터에서 봄).
     final range = th > 0 && example > 0
         ? (_isKo
-            ? ' ${_trim(_round2(example))}%인 종목은 ${_trim(_round2(lo.toDouble()))}~${_trim(_round2(hi.toDouble()))}% 사이면 그대로 둡니다.'
-            : ' A ${_trim(_round2(example))}% holding stays between ${_trim(_round2(lo.toDouble()))}–${_trim(_round2(hi.toDouble()))}%.')
+            ? '\n${_trim(_round2(example))}%인 종목은 ${_trim(_round2(lo.toDouble()))}~${_trim(_round2(hi.toDouble()))}% 사이면 그대로 둡니다.'
+            : '\nA ${_trim(_round2(example))}% holding stays between ${_trim(_round2(lo.toDouble()))}–${_trim(_round2(hi.toDouble()))}%.')
         : '';
     return _isKo
         ? '${g.name} 안 비중이 이만큼 벗어나면 조정 필요로 봅니다.$range\n'
-            '${g.name} 전체의 허용 편차는 맨 아래 「목표 비중 · 허용 편차 바꾸기」에서 정합니다.'
+            '${g.name} 전체의 허용 편차는 「목표 비중 · 허용 편차 바꾸기」에서 정합니다.'
         : 'Needs adjusting when a share within ${g.name} drifts this far.$range\n'
             'The tolerance for ${g.name} as a whole is set under "Change targets & tolerance".';
   }
