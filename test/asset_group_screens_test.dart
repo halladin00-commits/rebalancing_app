@@ -6,7 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/models/portfolio.dart';
+import 'package:rebalancing_app/screens/holdings_import_screen.dart';
 import 'package:rebalancing_app/screens/item_form_screen.dart';
+import 'package:rebalancing_app/services/holdings_scan.dart';
+import 'package:rebalancing_app/services/stock_search_service.dart';
 import 'package:rebalancing_app/screens/organize_items_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_graph_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_rebalance_screen.dart';
@@ -392,6 +395,89 @@ void main() {
       await t.pumpAndSettle();
       expect(calls.single, isA<PortfolioItem>());
     });
+
+    // 잔고 캡처 불러오기 — 글자 읽기는 기기에서만 돌아서 읽힌 줄을 바로 준다
+    HoldingRow scanned(String name, String ticker) => HoldingRow(
+          ScannedHolding(
+              name: name,
+              qty: 10,
+              avgPrice: 9000,
+              currentPrice: 10000,
+              value: 100000),
+          StockLookup(NameMatch.exact,
+              stock: StockSearchResult(ticker: ticker, name: name, market: 'KR')),
+          null,
+          live: {ticker: 10000},
+        );
+
+    for (final (size, scale) in [
+      (const Size(390, 900), 1.0),
+      (const Size(320, 900), 1.3),
+    ]) {
+      testWidgets(
+          '캡처 불러오기 ${size.width.toInt()}dp × $scale — 새 종목마다 묶음을 고른다',
+          (t) async {
+        int? added;
+        final provider = await pump(
+          t,
+          (_) => Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () async {
+                    added = await Navigator.push<int>(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => HoldingsImportScreen(
+                                  portfolioId: 'p',
+                                  debugRows: [
+                                    scanned('ACE 미국30년국채', '476760'),
+                                    scanned('KODEX 코스닥150', '229200'),
+                                  ],
+                                )));
+                  },
+                  child: const Text('열기'),
+                ),
+              ),
+            ),
+          ),
+          size: size,
+          scale: scale,
+        );
+        await t.tap(find.text('열기'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.text('묶음: 묶지 않음 ›'), findsNWidgets(2));
+
+        // 첫 줄만 채권에 넣는다
+        await t.tap(find.text('묶음: 묶지 않음 ›').first);
+        await t.pumpAndSettle();
+        expect(find.text('어느 묶음에 넣을까요?'), findsOneWidget);
+        // 캡처에서는 새 묶음을 만들지 않는다 — 종목 정리에서
+        expect(find.text('새 묶음 만들기'), findsNothing);
+        await t.tap(find.text('채권 · 3종목'));
+        await t.pumpAndSettle();
+        expect(find.text('묶음: 채권 ›'), findsOneWidget);
+        expect(find.text('묶음: 묶지 않음 ›'), findsOneWidget);
+        expect(t.takeException(), isNull);
+
+        await t.runAsync(() async {
+          await t.tap(find.text('2개 종목 추가'));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await t.pumpAndSettle();
+        expect(added, 2);
+
+        final pf = provider.getPortfolio('p')!;
+        final tlt = pf.items.firstWhere((i) => i.name == 'ACE 미국30년국채');
+        final kosdaq = pf.items.firstWhere((i) => i.name == 'KODEX 코스닥150');
+        expect(pf.groupOf(tlt)?.name, '채권');
+        expect(pf.groupOf(kosdaq), isNull);
+        // 목표 0%로 들어가므로 묶음 목표는 그대로
+        expect(pf.groups.firstWhere((g) => g.name == '채권').targetWeight,
+            closeTo(40, 1e-9));
+      });
+    }
   });
 
   group('도넛', () {

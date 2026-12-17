@@ -31,7 +31,14 @@ bool holdingsCaptureOffered(BuildContext context) => true;
 ///   않는다. 사용자가 보고 고른다
 class HoldingsImportScreen extends StatefulWidget {
   final String portfolioId;
-  const HoldingsImportScreen({super.key, required this.portfolioId});
+
+  /// 시험용 — 캡처를 읽은 뒤(넣기 전 확인) 단계로 바로 들어간다.
+  /// 글자 읽기(ML Kit)는 기기에서만 돌아서 시험에서는 이 줄을 대신 준다.
+  @visibleForTesting
+  final List<HoldingRow>? debugRows;
+
+  const HoldingsImportScreen(
+      {super.key, required this.portfolioId, this.debugRows});
 
   @override
   State<HoldingsImportScreen> createState() => _HoldingsImportScreenState();
@@ -56,6 +63,18 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
   bool _priceCheckFailed = false;
   int _done = 0;
   int _total = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final rows = widget.debugRows;
+    if (rows != null) {
+      _rows = rows;
+      _shotCount = 1;
+      _picked.addAll(
+          [for (var i = 0; i < rows.length; i++) if (rows[i].preselected) i]);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

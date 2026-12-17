@@ -310,32 +310,39 @@ void main() {
     });
 
     // 기여 큰 순으로 든 결산 (서비스가 그렇게 준다)
+    // 주식 안에서 spx는 벌고 k200은 잃었다 — 묶음 합에서 서로 상쇄된다
     SettlementResult sample() => result([
           c('spx', 1000, 1300, contribution: 3), // 주식
           c('gold', 1000, 1150, contribution: 1.5), // 묶지 않음
-          c('k200', 1000, 1050, contribution: 0.5), // 주식
           c('ust', 1000, 980, contribution: -0.2), // 채권
+          c('k200', 1000, 950, contribution: -0.5), // 주식
           c('ktb', 1000, 900, contribution: -1), // 채권
         ]);
 
     test('묶음 줄 · 묶지 않은 종목을 기여 큰 순으로, 펼친 묶음만 종목까지', () {
       final pf = pension();
       final r = sample();
-      const sumAbs = 300 + 150 + 50 + 20 + 100.0;
       final stocks = pf.groups.firstWhere((g) => g.name == '주식').id;
 
-      final closed = contributionLines(pf, r, sumAbs: sumAbs);
+      final closed = contributionLines(pf, r);
       expect(closed.map((l) => l.line.name),
           ['주식', 'gold', '채권']);
       expect(closed.first.groupId, stocks);
-      expect(closed.first.line.absoluteReturn, 350);
-      expect(closed.first.line.contribution, closeTo(3.5, 1e-9));
-      expect(closed.first.line.share, closeTo(350 / sumAbs, 1e-9));
+      expect(closed.first.line.absoluteReturn, 250);
+      expect(closed.first.line.contribution, closeTo(2.5, 1e-9));
       expect(closed.first.line.expanded, isFalse);
       expect(closed[1].groupId, isNull);
       expect(closed.last.line.absoluteReturn, -120);
 
-      final open = contributionLines(pf, r, sumAbs: sumAbs, open: {stocks});
+      // 「기여 N%」는 맨 윗줄끼리 — 더하면 100%. 종목 절댓값 합(620)을
+      // 분모로 쓰면 주식 안의 상쇄 때문에 (250+150+120)/620 = 84%에 그쳤다.
+      const topAbs = 250 + 150 + 120.0;
+      expect(closed.first.line.share, closeTo(250 / topAbs, 1e-9));
+      expect(closed.fold(0.0, (s, l) => s + l.line.share), closeTo(1, 1e-9));
+
+      final open = contributionLines(pf, r, open: {stocks});
+      // 펼친 종목도 같은 잣대 — 잃은 쪽이 있으면 묶음보다 길 수 있다
+      expect(open[1].line.share, closeTo(300 / topAbs, 1e-9));
       expect(open.map((l) => l.line.name), [
         '주식',
         'spx',
@@ -347,15 +354,16 @@ void main() {
       expect(open[1].line.member, isTrue);
 
       // 그림이 넘칠 때 — 묶음 안은 안 싣는다
-      final collapsed = contributionLines(pf, r,
-          sumAbs: sumAbs, open: {stocks}, collapseAll: true);
+      final collapsed =
+          contributionLines(pf, r, open: {stocks}, collapseAll: true);
       expect(collapsed, hasLength(3));
     });
 
     test('묶음이 없으면 예전 그대로 종목 줄만', () {
-      final lines = contributionLines(pension(grouped: false), sample(),
-          sumAbs: 620);
+      final lines = contributionLines(pension(grouped: false), sample());
       expect(lines.map((l) => l.line.name), hasLength(5));
+      // 분모는 종목 손익 절댓값 합 그대로
+      expect(lines.first.line.share, closeTo(300 / 620, 1e-9));
       expect(lines.every((l) => l.groupId == null), isTrue);
       expect(lines.every((l) => l.line.expanded == null), isTrue);
     });

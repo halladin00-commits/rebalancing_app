@@ -25,14 +25,18 @@ bool hasGroupContributions(Portfolio pf, SettlementResult r) =>
 /// 벌고 잃었는지의 순위라 트리 순서가 아니라 기여 순이다. [open]에 든 묶음은
 /// 그 아래에 종목을 기여 큰 순으로. [collapseAll]이면 묶음 안은 안 싣는다.
 ///
-/// 막대 분모([sumAbs])는 종목 손익 절댓값의 합 그대로다 — 묶음 줄도 같은 잣대.
+/// 「기여 N%」의 분모는 **맨 윗줄들**(묶음 · 묶지 않은 종목) 손익 절댓값의
+/// 합이다 — 보이는 맨 윗줄을 더하면 100%가 된다(전체 결산의 포트별 기여와
+/// 같은 규칙). 종목 절댓값 합을 쓰면 묶음 안에서 번 것과 잃은 것이 상쇄돼
+/// 합이 96%처럼 모자랐다. 펼친 종목도 같은 분모다 — 한 목록 안의 막대는 한
+/// 잣대로 잰다. 묶음이 없으면 종목 절댓값 합 그대로(예전과 같다).
 List<ContributionLine> contributionLines(
   Portfolio pf,
   SettlementResult r, {
-  required double sumAbs,
   Set<String> open = const {},
   bool collapseAll = false,
 }) {
+  var sumAbs = 0.0;
   double share(double abs) => sumAbs > 0 ? abs.abs() / sumAbs : 0.0;
   CaptureRow itemLine(SettlementItemContribution c, {bool member = false}) =>
       CaptureRow(
@@ -48,23 +52,37 @@ List<ContributionLine> contributionLines(
       );
 
   if (!hasGroupContributions(pf, r)) {
+    sumAbs = r.contributions
+        .fold(0.0, (s, c) => s + c.itemAbsoluteReturn.abs());
     return [for (final c in r.contributions) (line: itemLine(c), groupId: null)];
   }
 
   // r.contributions는 이미 기여 큰 순이다 — 묶음 안도 그 순서 그대로
   final byGroup = <String, List<SettlementItemContribution>>{};
-  final top = <({double contribution, ContributionLine line})>[];
+  final loose = <SettlementItemContribution>[];
   for (final c in r.contributions) {
     final gid = _groupIdOf(pf, c.itemId);
     if (gid == null) {
-      top.add((contribution: c.contribution, line: (line: itemLine(c), groupId: null)));
+      loose.add(c);
     } else {
       (byGroup[gid] ??= []).add(c);
     }
   }
+  final sums = {
+    for (final e in byGroup.entries)
+      e.key: SettlementService.groupTotals(pf, r, e.value),
+  };
+  // 분모를 먼저 — 줄을 만들 때 막대 길이가 정해진다
+  sumAbs = loose.fold(0.0, (s, c) => s + c.itemAbsoluteReturn.abs()) +
+      sums.values.fold(0.0, (s, t) => s + t.absoluteReturn.abs());
+
+  final top = <({double contribution, ContributionLine line})>[
+    for (final c in loose)
+      (contribution: c.contribution, line: (line: itemLine(c), groupId: null)),
+  ];
   for (final e in byGroup.entries) {
     final g = pf.groupById(e.key)!;
-    final sum = SettlementService.groupTotals(pf, r, e.value);
+    final sum = sums[e.key]!;
     top.add((
       contribution: sum.contribution,
       line: (

@@ -782,7 +782,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
   List<ContributionLine> _contributionLines(Portfolio pf, SettlementResult r,
           {bool collapseAll = false}) =>
       contributionLines(pf, r,
-          sumAbs: _sumAbs, open: _openGroups, collapseAll: collapseAll);
+          open: _openGroups, collapseAll: collapseAll);
 
   /// 화면과 캡처가 **같은 위젯**을 쓴다 — `lib/widgets/contribution_row.dart`.
   Widget _itemRow(BuildContext context, Portfolio pf,
@@ -963,11 +963,6 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
           context.read<PortfolioProvider>().portfolios),
     );
   }
-
-  /// 기여 막대의 분모. **화면과 캡처가 같은 값을 써야 한다.**
-  double get _sumAbs =>
-      (_current?.contributions ?? const [])
-          .fold(0.0, (s, c) => s + c.itemAbsoluteReturn.abs());
 
   Widget _buildCapture() {
     final pf = _pf;

@@ -796,7 +796,10 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
       if (n == null || a == null) return const SizedBox.shrink();
       final tol = n.tolerance;
       // 좁은 폰 · 큰 글씨에서는 허용 폭이 아래로 내려간다 (넘치지 않게).
-      return Padding(
+      // 폭을 꽉 채워야 spaceBetween이 허용 폭을 오른쪽 끝으로 민다 —
+      // Column 안의 Wrap은 제 내용 폭으로 줄어든다.
+      return Container(
+        width: double.infinity,
         padding: const EdgeInsets.only(top: 6),
         child: Wrap(
           alignment: WrapAlignment.spaceBetween,
