@@ -7,6 +7,7 @@ import 'package:image_gallery_saver_plus/image_gallery_saver_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import '../main.dart';
+import '../utils/contribution_lines.dart';
 import '../utils/money_format.dart';
 import '../models/portfolio.dart';
 import '../services/asset_backfill_service.dart';
@@ -718,7 +719,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
       );
     }
 
-    final sumAbs = _sumAbs;
+    final lines = _contributionLines(pf, r);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -728,7 +729,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
           child: Row(
             children: [
               Text(
-                _isKo ? '종목별 기여' : 'Contribution by holding',
+                _rowsTitle(pf, r),
                 style: TextStyle(
                     fontSize: DS.sectionTitle,
                     fontWeight: FontWeight.w800,
@@ -755,9 +756,9 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
           padding: const EdgeInsets.symmetric(horizontal: DS.cardPaddingH),
           child: Column(
             children: [
-              for (var i = 0; i < r.contributions.length; i++)
-                _itemRow(context, pf, r.contributions[i], sumAbs,
-                    isLast: i == r.contributions.length - 1),
+              for (var i = 0; i < lines.length; i++)
+                _itemRow(context, pf, lines[i],
+                    isLast: i == lines.length - 1),
             ],
           ),
         ),
@@ -765,26 +766,52 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     );
   }
 
+  /// 「종목별 기여」 — 묶음이 있으면 「묶음별 기여」.
+  String _rowsTitle(Portfolio? pf, SettlementResult? r) {
+    final grouped =
+        pf != null && r != null && hasGroupContributions(pf, r);
+    return grouped
+        ? (_isKo ? '묶음별 기여' : 'Contribution by group')
+        : (_isKo ? '종목별 기여' : 'Contribution by holding');
+  }
+
+  /// 펼친 묶음 (결산 「묶음별 기여」).
+  final Set<String> _openGroups = {};
+
+  /// 기여 줄 — **화면과 그림이 같이 쓴다** (`lib/utils/contribution_lines.dart`).
+  List<ContributionLine> _contributionLines(Portfolio pf, SettlementResult r,
+          {bool collapseAll = false}) =>
+      contributionLines(pf, r,
+          sumAbs: _sumAbs, open: _openGroups, collapseAll: collapseAll);
 
   /// 화면과 캡처가 **같은 위젯**을 쓴다 — `lib/widgets/contribution_row.dart`.
   Widget _itemRow(BuildContext context, Portfolio pf,
-      SettlementItemContribution c, double sumAbs,
+      ContributionLine l,
       {required bool isLast}) {
     final pnlColors = context.watch<PnlColorNotifier>();
+    final c = l.line;
+    final gid = l.groupId;
     return ContributionRow(
       name: c.name,
-      absoluteReturn: c.itemAbsoluteReturn,
-      returnRate: c.itemReturnPct,
-      rateAvailable: true,
+      absoluteReturn: c.absoluteReturn,
+      returnRate: c.returnRate,
+      rateAvailable: c.rateAvailable,
       startValue: c.startValue,
       endValue: c.endValue,
-      share: sumAbs > 0 ? c.itemAbsoluteReturn.abs() / sumAbs : 0.0,
+      share: c.share,
       contribution: c.contribution,
       currency: pf.currency,
       isKo: _isKo,
       positiveColor: pnlColors.positiveColor,
       negativeColor: pnlColors.negativeColor,
       isLast: isLast,
+      expanded: c.expanded,
+      member: c.member,
+      onTap: gid == null
+          ? null
+          : () => setState(() {
+                if (!_openGroups.remove(gid)) _openGroups.add(gid);
+              }),
     );
   }
 
@@ -971,7 +998,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
       selectedBar: _selected,
       showYearBoundary: _period != SettlementPeriod.yearly,
       chartRangeLabel: _chartRangeLabel(range, inProgress),
-      rowsTitle: _isKo ? '종목별 기여' : 'Contribution by holding',
+      rowsTitle: _rowsTitle(pf, r),
       // 화면 제목 오른쪽에 붙는 말. 빠지면 수수료가 반영된 값으로 읽힌다.
       rowsNote: _isKo ? '수수료 전 값' : 'before fees',
       // 결산에서 빠진 종목은 **그림에도** 밝힌다. 화면에만 띠가 있으면
@@ -992,19 +1019,20 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
       // 막대 길이는 **화면과 같은 분모**로 낸다.
       // 줄은 **전부** 넘긴다 — 넘치면 카드가 고르고 뺀 합계를 적는다.
       // 여기서 앞의 몇 줄만 남기면 손실이 큰 종목부터 사라진다.
-      rows: [
-        for (final c in r?.contributions ?? const [])
-          CaptureRow(
-            name: c.name,
-            absoluteReturn: c.itemAbsoluteReturn,
-            returnRate: c.itemReturnPct,
-            rateAvailable: true,
-            startValue: c.startValue,
-            endValue: c.endValue,
-            share: _sumAbs > 0 ? c.itemAbsoluteReturn.abs() / _sumAbs : 0.0,
-            contribution: c.contribution,
-          ),
-      ],
+      //
+      // 묶음이 있으면 화면처럼 묶음 줄 — 펼친 묶음은 종목까지. 다 싣기에
+      // 너무 길면 묶음 단위로만 싣는다: 넘쳐서 줄을 고르면 머리줄과 그 안
+      // 종목이 따로 빠져 「나머지 합계」가 같은 돈을 두 번 센다.
+      rows: _captureRows(pf, r),
     );
+  }
+
+  List<CaptureRow> _captureRows(Portfolio? pf, SettlementResult? r) {
+    if (pf == null || r == null) return const [];
+    var lines = _contributionLines(pf, r);
+    if (lines.length > captureMaxRows && hasGroupContributions(pf, r)) {
+      lines = _contributionLines(pf, r, collapseAll: true);
+    }
+    return [for (final l in lines) l.line];
   }
 }

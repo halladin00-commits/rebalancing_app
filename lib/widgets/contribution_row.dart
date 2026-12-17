@@ -51,6 +51,13 @@ class ContributionRow extends StatelessWidget {
   /// 그림에서는 못 누르니 화살표가 있으면 거짓말이 된다.
   final VoidCallback? onTap;
 
+  /// 묶음 머리줄이면 펼쳤는지 — 이름 왼쪽에 접힘 화살표를 그린다.
+  /// 종목 줄이면 null. 머리줄은 [onTap]이 펼치고 접으므로 오른쪽 화살표는 없다.
+  final bool? expanded;
+
+  /// 묶음 안 종목 줄 — 왼쪽을 들여 써서 어느 묶음 것인지 보인다.
+  final bool member;
+
   const ContributionRow({
     super.key,
     required this.name,
@@ -67,6 +74,8 @@ class ContributionRow extends StatelessWidget {
     required this.negativeColor,
     this.isLast = false,
     this.onTap,
+    this.expanded,
+    this.member = false,
   });
 
   /// `₩5,206,640 → ₩5,180,120` — 이 줄의 근거.
@@ -101,7 +110,7 @@ class ContributionRow extends StatelessWidget {
     final s = share.clamp(0.0, 1.0);
 
     final body = Container(
-      padding: const EdgeInsets.symmetric(vertical: 13),
+      padding: EdgeInsets.fromLTRB(member ? 22 : 0, 13, 0, 13),
       decoration: isLast
           ? null
           : BoxDecoration(
@@ -111,6 +120,15 @@ class ContributionRow extends StatelessWidget {
         children: [
           Row(
             children: [
+              if (expanded != null) ...[
+                AnimatedRotation(
+                  turns: expanded! ? 0.25 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: Icon(Icons.chevron_right,
+                      size: 18, color: context.textSecondary),
+                ),
+                const SizedBox(width: 4),
+              ],
               Expanded(
                 child: Text(
                   name,
@@ -154,7 +172,7 @@ class ContributionRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (onTap != null)
+              if (onTap != null && expanded == null)
                 Icon(Icons.chevron_right,
                     size: 18, color: context.textTertiary),
             ],
@@ -208,6 +226,8 @@ class ContributionRow extends StatelessWidget {
       ),
     );
 
-    return onTap == null ? body : InkWell(onTap: onTap, child: body);
+    final tappable = onTap == null ? body : InkWell(onTap: onTap, child: body);
+    if (expanded == null) return tappable;
+    return Semantics(button: true, expanded: expanded, child: tappable);
   }
 }

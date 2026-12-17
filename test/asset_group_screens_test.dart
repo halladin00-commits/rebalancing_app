@@ -8,6 +8,7 @@ import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/models/portfolio.dart';
 import 'package:rebalancing_app/screens/item_form_screen.dart';
 import 'package:rebalancing_app/screens/organize_items_screen.dart';
+import 'package:rebalancing_app/screens/portfolio_graph_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_rebalance_screen.dart';
 import 'package:rebalancing_app/screens/rebalance_proposal_screen.dart';
 import 'package:rebalancing_app/screens/target_weights_screen.dart';
@@ -390,6 +391,36 @@ void main() {
       await t.tap(find.text('추가'));
       await t.pumpAndSettle();
       expect(calls.single, isA<PortfolioItem>());
+    });
+  });
+
+  group('도넛', () {
+    testWidgets('묶음이 있으면 묶음 조각 · 범례에 종목을 들여 쓴다', (t) async {
+      await pump(t, (_) => const PortfolioGraphScreen(portfolioId: 'p'),
+          size: const Size(390, 1400));
+      expect(t.takeException(), isNull);
+
+      // 범례 — 묶음 50 · 40, 묶지 않은 금 10, 묶음 아래 종목(전체 대비)
+      expect(find.text('주식'), findsOneWidget);
+      expect(find.text('50.0%'), findsOneWidget);
+      expect(find.text('채권'), findsOneWidget);
+      expect(find.text('40.0%'), findsOneWidget);
+      expect(find.text('ACE KRX금현물'), findsOneWidget);
+      expect(find.text('TIGER 미국S&P500'), findsOneWidget);
+      expect(find.text('30.0%'), findsOneWidget);
+      // 그림이 읽히는 문장도 묶음 단위
+      expect(
+          find.bySemanticsLabel(RegExp('주식 50.0%, 채권 40.0%, ACE KRX금현물 10.0%')),
+          findsOneWidget);
+    });
+
+    testWidgets('묶음이 없으면 예전처럼 종목 조각', (t) async {
+      await pump(t, (_) => const PortfolioGraphScreen(portfolioId: 'p'),
+          size: const Size(390, 1400), grouped: false);
+      expect(t.takeException(), isNull);
+      expect(find.text('주식'), findsNothing);
+      expect(find.text('TIGER 미국S&P500'), findsOneWidget);
+      expect(find.text('30.0%'), findsOneWidget);
     });
   });
 }

@@ -34,6 +34,12 @@ class CaptureRow {
   /// 포트 수익률에 보탠 값 (%p).
   final double contribution;
 
+  /// 묶음 머리줄이면 펼쳤는지(화면과 같은 화살표), 종목 줄이면 null.
+  final bool? expanded;
+
+  /// 묶음 안 종목 줄 — 들여 쓴다.
+  final bool member;
+
   const CaptureRow({
     required this.name,
     required this.absoluteReturn,
@@ -43,6 +49,8 @@ class CaptureRow {
     required this.endValue,
     required this.share,
     required this.contribution,
+    this.expanded,
+    this.member = false,
   });
 }
 
@@ -380,6 +388,8 @@ class SettlementCaptureCard extends StatelessWidget {
       positiveColor: positiveColor,
       negativeColor: negativeColor,
       isLast: isLast,
+      expanded: r.expanded,
+      member: r.member,
       // onTap 없음 — 그림에서는 못 누르니 화살표를 두면 거짓말이 된다
     );
   }

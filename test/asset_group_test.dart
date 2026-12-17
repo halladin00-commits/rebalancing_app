@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rebalancing_app/models/portfolio.dart';
 import 'package:rebalancing_app/services/drift_alert.dart';
+import 'package:rebalancing_app/services/settlement_service.dart';
+import 'package:rebalancing_app/utils/contribution_lines.dart';
 import 'package:rebalancing_app/utils/rebalancer.dart';
 
 import 'fixtures/pension.dart';
@@ -244,6 +246,118 @@ void main() {
       expect(r.memo.items, {'ust'});
       final body = DriftAlert.body(pf, r.fresh, isKo: true);
       expect(body, contains('채권 안 TIGER 미국채10년선물'));
+    });
+  });
+
+  group('결산 묶음 합계', () {
+    SettlementItemContribution c(String id, double start, double end,
+            {double flow = 0, double contribution = 0}) =>
+        SettlementItemContribution(
+          itemId: id,
+          name: id,
+          startValue: start,
+          endValue: end,
+          contribution: contribution,
+          itemReturnPct: 0,
+          itemAbsoluteReturn: end - start - flow,
+        );
+    SettlementResult result(List<SettlementItemContribution> cs) =>
+        SettlementResult(
+          period: SettlementPeriod.monthly,
+          key: const PeriodKey(2026, 11),
+          periodStart: DateTime(2026, 11, 1),
+          periodEnd: DateTime(2026, 11, 30),
+          startValue: 1000,
+          endValue: 1000,
+          absoluteReturn: 0,
+          returnRate: 0,
+          rateAvailable: true,
+          netCashFlow: 0,
+          isCurrentPeriod: false,
+          contributions: cs,
+        );
+
+    test('손익 · 기여 · 기초 · 기말은 더하고, 수익률은 합에 같은 규칙', () {
+      final pf = pension();
+      final r = result([
+        c('ust', 100, 110, contribution: 1),
+        c('ktb', 200, 190, contribution: -1),
+      ]);
+      final t = SettlementService.groupTotals(pf, r, r.contributions);
+      expect(t.startValue, 300);
+      expect(t.endValue, 300);
+      expect(t.absoluteReturn, 0);
+      expect(t.contribution, 0);
+      expect(t.returnRate, closeTo(0, 1e-9));
+      expect(t.rateAvailable, isTrue);
+      // 종목 하나뿐인 묶음은 그 종목 수익률
+      final one = SettlementService.groupTotals(pf, r, [r.contributions.first]);
+      expect(one.returnRate, closeTo(10, 1e-9));
+    });
+
+    test('기간 중에 산 돈은 수익으로 치지 않는다 (Modified Dietz)', () {
+      final pf = pension();
+      // 11/16에 ₩100어치 더 삼 — 기간 29일 중 끝까지 14일
+      item(pf, 'ust').transactions.add(StockTransaction(
+          id: 'mid', date: DateTime(2026, 11, 16), quantity: 10, price: 10));
+      final r = result([
+        c('ust', 100, 220, flow: 100),
+        c('ktb', 200, 200),
+      ]);
+      final t = SettlementService.groupTotals(pf, r, r.contributions);
+      expect(t.absoluteReturn, closeTo(20, 1e-9));
+      expect(t.returnRate, closeTo(20 / (300 + 100 * 14 / 29) * 100, 1e-9));
+    });
+
+    // 기여 큰 순으로 든 결산 (서비스가 그렇게 준다)
+    SettlementResult sample() => result([
+          c('spx', 1000, 1300, contribution: 3), // 주식
+          c('gold', 1000, 1150, contribution: 1.5), // 묶지 않음
+          c('k200', 1000, 1050, contribution: 0.5), // 주식
+          c('ust', 1000, 980, contribution: -0.2), // 채권
+          c('ktb', 1000, 900, contribution: -1), // 채권
+        ]);
+
+    test('묶음 줄 · 묶지 않은 종목을 기여 큰 순으로, 펼친 묶음만 종목까지', () {
+      final pf = pension();
+      final r = sample();
+      const sumAbs = 300 + 150 + 50 + 20 + 100.0;
+      final stocks = pf.groups.firstWhere((g) => g.name == '주식').id;
+
+      final closed = contributionLines(pf, r, sumAbs: sumAbs);
+      expect(closed.map((l) => l.line.name),
+          ['주식', 'gold', '채권']);
+      expect(closed.first.groupId, stocks);
+      expect(closed.first.line.absoluteReturn, 350);
+      expect(closed.first.line.contribution, closeTo(3.5, 1e-9));
+      expect(closed.first.line.share, closeTo(350 / sumAbs, 1e-9));
+      expect(closed.first.line.expanded, isFalse);
+      expect(closed[1].groupId, isNull);
+      expect(closed.last.line.absoluteReturn, -120);
+
+      final open = contributionLines(pf, r, sumAbs: sumAbs, open: {stocks});
+      expect(open.map((l) => l.line.name), [
+        '주식',
+        'spx',
+        'k200',
+        'gold',
+        '채권',
+      ]);
+      expect(open.first.line.expanded, isTrue);
+      expect(open[1].line.member, isTrue);
+
+      // 그림이 넘칠 때 — 묶음 안은 안 싣는다
+      final collapsed = contributionLines(pf, r,
+          sumAbs: sumAbs, open: {stocks}, collapseAll: true);
+      expect(collapsed, hasLength(3));
+    });
+
+    test('묶음이 없으면 예전 그대로 종목 줄만', () {
+      final lines = contributionLines(pension(grouped: false), sample(),
+          sumAbs: 620);
+      expect(lines.map((l) => l.line.name), hasLength(5));
+      expect(lines.every((l) => l.groupId == null), isTrue);
+      expect(lines.every((l) => l.line.expanded == null), isTrue);
     });
   });
 }

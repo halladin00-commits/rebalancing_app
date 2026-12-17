@@ -34,8 +34,66 @@ String _nameForItem(Portfolio pf, PortfolioItem item, BuildContext context) {
       : item.displayName(context);
 }
 
+/// 도넛 한 조각 — 종목 하나, 또는 묶음 하나(그 종목들의 합).
+///
+/// [key]가 색 · 표시 이름을 저장하는 열쇠다(`graphColors` · `graphNames`).
+/// 종목이면 종목 id, 묶음이면 묶음 id.
+class _Slice {
+  final String key;
+  final String name;
+  final double weight;
+  final bool isGroup;
+
+  /// 묶음 조각이면 그 종목들 — 범례에 들여 써서 보인다.
+  final List<({String id, String name, double weight})> members;
+
+  const _Slice({
+    required this.key,
+    required this.name,
+    required this.weight,
+    this.isGroup = false,
+    this.members = const [],
+  });
+}
+
+/// 도넛 조각들. 묶음이 있으면 **묶음 단위** — 다른 화면과 같은 묶음이고,
+/// 자산군 비중을 보여 주려는 그림이다. 묶음 순서는 그 묶음의 첫 종목이
+/// 놓인 자리(`graphSortedItems` 순서)를 따른다.
+List<_Slice> _slicesOf(BuildContext context, Portfolio pf,
+    List<PortfolioItem> sorted, double Function(PortfolioItem) weightOf) {
+  _Slice itemSlice(PortfolioItem i) => _Slice(
+      key: i.id, name: _nameForItem(pf, i, context), weight: weightOf(i));
+  if (!pf.hasGroups) return [for (final i in sorted) itemSlice(i)];
+
+  final out = <_Slice>[];
+  final seen = <String>{};
+  for (final i in sorted) {
+    final g = pf.groupOf(i);
+    if (g == null) {
+      out.add(itemSlice(i));
+      continue;
+    }
+    if (!seen.add(g.id)) continue;
+    final members = [
+      for (final m in sorted)
+        if (m.groupId == g.id)
+          (id: m.id, name: _nameForItem(pf, m, context), weight: weightOf(m)),
+    ];
+    out.add(_Slice(
+      key: g.id,
+      name: pf.graphNames[g.id]?.isNotEmpty == true
+          ? pf.graphNames[g.id]!
+          : g.name,
+      weight: members.fold(0.0, (s, m) => s + m.weight),
+      isGroup: true,
+      members: members,
+    ));
+  }
+  return out;
+}
+
 class _DonutPainter extends CustomPainter {
-  final List<PortfolioItem> items;
+  final List<_Slice> items;
   final Portfolio portfolio;
   _DonutPainter({required this.items, required this.portfolio});
 
@@ -46,16 +104,16 @@ class _DonutPainter extends CustomPainter {
     final r = min(cx, cy) * 0.88;
     final innerR = r * 0.54;
     final strokeW = r - innerR;
-    final total = items.fold(0.0, (s, i) => s + i.targetWeight);
+    final total = items.fold(0.0, (s, i) => s + i.weight);
     if (total <= 0) return;
     double startAngle = -pi / 2;
     for (int i = 0; i < items.length; i++) {
       final item = items[i];
-      final sweep = (item.targetWeight / total) * 2 * pi;
+      final sweep = (item.weight / total) * 2 * pi;
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeW
-        ..color = _colorForItem(portfolio, item.id);
+        ..color = _colorForItem(portfolio, item.key);
       canvas.drawArc(
         Rect.fromCircle(center: Offset(cx, cy), radius: r - strokeW / 2),
         startAngle, sweep, false, paint,
@@ -119,6 +177,31 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
             color.value.toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
         changed = true;
       }
+    }
+    // 묶음 조각 색 — 묶지 않은 종목과 같은 도넛에 놓이므로 그 색은 피한다
+    String hex(Color c) => c
+        .toARGB32()
+        .toRadixString(16)
+        .padLeft(8, '0')
+        .substring(2)
+        .toUpperCase();
+    final used = {
+      for (final i in pf.ungroupedItems)
+        if (!i.isCash && newColors[i.id] != null) newColors[i.id]!,
+    };
+    final groups = [...pf.groups]
+      ..sort((a, b) => b.targetWeight.compareTo(a.targetWeight));
+    var p = 0;
+    for (final g in groups) {
+      if (newColors[g.id]?.isNotEmpty == true) continue;
+      while (p < chartPalette.length && used.contains(hex(chartPalette[p]))) {
+        p++;
+      }
+      final c = hex(chartPalette[p % chartPalette.length]);
+      newColors[g.id] = c;
+      used.add(c);
+      p++;
+      changed = true;
     }
     if (changed) {
       provider.updatePortfolio(pf.id, pf.copyWith(graphColors: newColors));
@@ -242,13 +325,12 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
     );
   }
 
-  void _showItemEdit(Portfolio pf, PortfolioItem item) {
+  /// 조각 하나의 표시 이름 · 색 — 종목이든 묶음이든 [key]로 저장한다.
+  void _showItemEdit(Portfolio pf, _Slice slice) {
     final l10n = context.l10n;
-    final nameCtrl = TextEditingController(
-        text: pf.graphNames[item.id]?.isNotEmpty == true
-            ? pf.graphNames[item.id]!
-            : item.displayName(context));
-    Color selected = _colorForItem(pf, item.id);
+    final key = slice.key;
+    final nameCtrl = TextEditingController(text: slice.name);
+    Color selected = _colorForItem(pf, key);
 
     showDialog(
       context: context,
@@ -309,9 +391,9 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
                 final provider = context.read<PortfolioProvider>();
                 final newColors = Map<String, String>.from(pf.graphColors);
                 final newNames = Map<String, String>.from(pf.graphNames);
-                newColors[item.id] = selected.value
+                newColors[key] = selected.value
                     .toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
-                newNames[item.id] = nameCtrl.text.trim();
+                newNames[key] = nameCtrl.text.trim();
                 provider.updatePortfolio(pf.id,
                     pf.copyWith(graphColors: newColors, graphNames: newNames));
                 Navigator.pop(ctx);
@@ -348,14 +430,15 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
       final totalCurrentVal = currentValues.values.fold(0.0, (a, b) => a + b);
       final hasCurrent = totalCurrentVal > 0;
 
-      final displayTotal = (_showCurrent && hasCurrent) ? 100.0 : total;
-      List<PortfolioItem> displayItems = sortedItems;
-      if (_showCurrent && hasCurrent) {
-        displayItems = sortedItems.map((item) {
-          final pct = (currentValues[item.id] ?? 0) / totalCurrentVal * 100;
-          return item.copyWith(targetWeight: pct);
-        }).toList();
-      }
+      final current = _showCurrent && hasCurrent;
+      final displayTotal = current ? 100.0 : total;
+      final displayItems = _slicesOf(
+          context,
+          pf,
+          sortedItems,
+          (item) => current
+              ? (currentValues[item.id] ?? 0) / totalCurrentVal * 100
+              : item.targetWeight);
 
       return PopScope(
         canPop: !_editMode,
@@ -477,8 +560,8 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
                                 ? l10n.currentWeight
                                 : l10n.targetWeight,
                             for (final it in displayItems)
-                              '${_nameForItem(pf, it, context)} '
-                                  '${it.targetWeight.toStringAsFixed(1)}%',
+                              '${it.name} '
+                                  '${(displayTotal > 0 ? it.weight / displayTotal * 100 : 0).toStringAsFixed(1)}%',
                           ].join(', '),
                           image: true,
                           child: ExcludeSemantics(
@@ -574,35 +657,58 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
     );
   }
 
+  /// 범례 — 묶음 조각이면 그 아래에 종목을 들여 쓴다(전체 대비 %).
   Widget _buildStaticLegend(BuildContext context, Portfolio pf,
-      List<PortfolioItem> items, double total) {
+      List<_Slice> items, double total) {
+    String pct(double w) =>
+        '${(total > 0 ? w / total * 100 : 0.0).toStringAsFixed(1)}%';
     return Column(
-      children: items.map((item) {
-        final pct = total > 0 ? item.targetWeight / total * 100 : 0.0;
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(children: [
-            Container(
-              width: 12, height: 12,
-              decoration: BoxDecoration(
-                color: _colorForItem(pf, item.id),
-                borderRadius: BorderRadius.circular(3),
+      children: [
+        for (final item in items) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              Container(
+                width: 12, height: 12,
+                decoration: BoxDecoration(
+                  color: _colorForItem(pf, item.key),
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(item.name,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight:
+                          item.isGroup ? FontWeight.w700 : FontWeight.w400,
+                      color: context.textPrimary),
+                  overflow: TextOverflow.ellipsis)),
+              Text(pct(item.weight),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight:
+                          item.isGroup ? FontWeight.w700 : FontWeight.w400,
+                      color: context.textSecondary)),
+            ]),
+          ),
+          for (final m in item.members)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 2, 0, 3),
+              child: Row(children: [
+                Expanded(child: Text(m.name,
+                    style: TextStyle(fontSize: 12, color: context.textSecondary),
+                    overflow: TextOverflow.ellipsis)),
+                Text(pct(m.weight),
+                    style: TextStyle(fontSize: 12, color: context.textTertiary)),
+              ]),
             ),
-            const SizedBox(width: 10),
-            Expanded(child: Text(_nameForItem(pf, item, context),
-                style: TextStyle(fontSize: 13, color: context.textPrimary),
-                overflow: TextOverflow.ellipsis)),
-            Text('${pct.toStringAsFixed(1)}%',
-                style: TextStyle(fontSize: 13, color: context.textSecondary)),
-          ]),
-        );
-      }).toList(),
+        ],
+      ],
     );
   }
 
   Widget _buildReorderableLegend(BuildContext context, Portfolio pf,
-      List<PortfolioItem> items, double total) {
+      List<_Slice> items, double total) {
     final l10n = context.l10n;
     return ReorderableListView.builder(
       shrinkWrap: true,
@@ -610,17 +716,23 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
       itemCount: items.length,
       onReorder: (oldIndex, newIndex) {
         if (newIndex > oldIndex) newIndex--;
-        final newOrder = items.map((e) => e.id).toList();
-        final removed = newOrder.removeAt(oldIndex);
-        newOrder.insert(newIndex, removed);
+        final slices = [...items];
+        final moved = slices.removeAt(oldIndex);
+        slices.insert(newIndex, moved);
+        // 순서는 지금처럼 **종목 id 목록**으로 저장한다 — 묶음 조각은 그
+        // 종목들을 한데 모아 넣는다. 저장 형식이 그대로다.
+        final newOrder = [
+          for (final s in slices)
+            if (s.isGroup) ...s.members.map((m) => m.id) else s.key,
+        ];
         context.read<PortfolioProvider>()
             .updatePortfolio(pf.id, pf.copyWith(graphOrder: newOrder));
       },
       itemBuilder: (ctx, i) {
         final item = items[i];
-        final pct = total > 0 ? item.targetWeight / total * 100 : 0.0;
+        final pct = total > 0 ? item.weight / total * 100 : 0.0;
         return ListTile(
-          key: ValueKey(item.id),
+          key: ValueKey(item.key),
           contentPadding: EdgeInsets.zero,
           dense: true,
           leading: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -629,12 +741,12 @@ class _PortfolioGraphScreenState extends State<PortfolioGraphScreen> {
             Container(
               width: 12, height: 12,
               decoration: BoxDecoration(
-                color: _colorForItem(pf, item.id),
+                color: _colorForItem(pf, item.key),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
           ]),
-          title: Text(_nameForItem(pf, item, context),
+          title: Text(item.name,
               style: TextStyle(fontSize: 13, color: context.textPrimary),
               overflow: TextOverflow.ellipsis),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [

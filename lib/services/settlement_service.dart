@@ -548,19 +548,9 @@ class SettlementService {
     );
 
     final contributions = rawItems.map((e) {
-      double itemNetCF = 0;
-      double itemWeightedCF = 0;
-      for (final tx in e.item.transactions) {
-        // 시작·끝 보유량과 **같은 경계**를 써야 한다. 어긋나면 어떤 거래가
-        // 두 번 세어지거나 아무 기간에도 안 들어간다.
-        if (tx.date.isBefore(range.start) ||
-            !tx.date.isBefore(endExclusive(effectiveEnd))) continue;
-        final txVal = tx.quantity * priceInBase(tx.price, e.item.market, pf);
-        itemNetCF += txVal;
-        final daysFromEnd = effectiveEnd.difference(tx.date).inDays;
-        final weight = periodDays > 0 ? daysFromEnd / periodDays : 0.0;
-        itemWeightedCF += txVal * weight;
-      }
+      final flows = itemFlows(e.item, pf, range.start, effectiveEnd);
+      final itemNetCF = flows.net;
+      final itemWeightedCF = flows.weighted;
       final itemAbsReturn = (e.endVal - e.startVal) - itemNetCF;
       final contrib = denominator > 0 ? itemAbsReturn / denominator * 100 : 0.0;
       // 종목 수익률도 포트·합산과 같은 규칙을 지난다
@@ -597,6 +587,73 @@ class SettlementService {
       isCurrentPeriod: isCurrentPeriod,
       contributions: contributions,
       missingPriceCount: missingPrices,
+    );
+  }
+
+  /// 한 종목의 기간 중 현금흐름 — 순입금과 (기간 끝까지 남은 날로) 가중한 값.
+  ///
+  /// 시작·끝 보유량과 **같은 경계**를 써야 한다. 어긋나면 어떤 거래가
+  /// 두 번 세어지거나 아무 기간에도 안 들어간다.
+  static ({double net, double weighted}) itemFlows(
+      PortfolioItem item, Portfolio pf, DateTime start, DateTime effectiveEnd) {
+    final periodDays = effectiveEnd.difference(start).inDays;
+    double net = 0, weighted = 0;
+    for (final tx in item.transactions) {
+      if (tx.date.isBefore(start) ||
+          !tx.date.isBefore(endExclusive(effectiveEnd))) {
+        continue;
+      }
+      final txVal = tx.quantity * priceInBase(tx.price, item.market, pf);
+      net += txVal;
+      final daysFromEnd = effectiveEnd.difference(tx.date).inDays;
+      final weight = periodDays > 0 ? daysFromEnd / periodDays : 0.0;
+      weighted += txVal * weight;
+    }
+    return (net: net, weighted: weighted);
+  }
+
+  /// 묶음 하나의 기간 성과 — 종목 줄을 더한 것.
+  ///
+  /// 손익 · 기여 · 기초 · 기말은 그냥 더한다. **수익률은 더하지 않는다** —
+  /// 종목 · 포트와 같은 규칙([periodReturn], 기간 중 매매를 반영하는
+  /// Modified Dietz)을 묶음 종목들의 합에 그대로 쓴다. 종목이 하나뿐인
+  /// 묶음이면 그 종목 수익률과 같다.
+  static ({
+    double startValue,
+    double endValue,
+    double absoluteReturn,
+    double contribution,
+    double returnRate,
+    bool rateAvailable,
+  }) groupTotals(Portfolio pf, SettlementResult r,
+      Iterable<SettlementItemContribution> members) {
+    double start = 0, end = 0, abs = 0, contrib = 0, net = 0, weighted = 0;
+    for (final c in members) {
+      start += c.startValue;
+      end += c.endValue;
+      abs += c.itemAbsoluteReturn;
+      contrib += c.contribution;
+      for (final item in pf.items) {
+        if (item.id != c.itemId) continue;
+        final f = itemFlows(item, pf, r.periodStart, r.periodEnd);
+        net += f.net;
+        weighted += f.weighted;
+        break;
+      }
+    }
+    final pr = periodReturn(
+      absoluteReturn: abs,
+      startValue: start,
+      weightedCashFlow: weighted,
+      netCashFlow: net,
+    );
+    return (
+      startValue: start,
+      endValue: end,
+      absoluteReturn: abs,
+      contribution: contrib,
+      returnRate: pr.rate,
+      rateAvailable: pr.available,
     );
   }
 
