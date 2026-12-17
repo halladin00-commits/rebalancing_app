@@ -8,6 +8,7 @@ import '../theme/design_system.dart';
 import '../utils/money_format.dart';
 import '../utils/share_format.dart';
 import '../widgets/app_menu.dart';
+import '../widgets/group_name_dialog.dart';
 import '../widgets/list_card.dart';
 
 /// 종목 정리 — 순서 바꾸기 · 묶기 (시안 2026-12-17).
@@ -575,51 +576,8 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
     ));
   }
 
-  /// 묶음 이름을 묻는다. 비었거나 이미 있는 이름이면 다시 묻는다.
   Future<String?> _askName(Portfolio pf,
-      {String initial = '', String? except}) async {
-    final ctl = TextEditingController(text: initial);
-    String? error;
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) {
-        void submit() {
-          final v = ctl.text.trim();
-          if (v.isEmpty) {
-            setLocal(() => error = _isKo ? '이름을 넣어 주세요' : 'Enter a name');
-            return;
-          }
-          if (pf.groups.any((g) => g.id != except && g.name == v)) {
-            setLocal(() =>
-                error = _isKo ? '같은 이름의 묶음이 있어요' : 'That name is taken');
-            return;
-          }
-          Navigator.pop(ctx, v);
-        }
-
-        return AlertDialog(
-          title: Text(_isKo ? '묶음 이름' : 'Group name'),
-          content: TextField(
-            controller: ctl,
-            autofocus: true,
-            maxLength: ItemGroup.maxNameLength,
-            decoration: InputDecoration(
-              hintText: _isKo ? '예: 채권' : 'e.g. Bonds',
-              errorText: error,
-            ),
-            onSubmitted: (_) => submit(),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(context.l10n.cancel)),
-            TextButton(onPressed: submit, child: Text(context.l10n.save)),
-          ],
-        );
-      }),
-    );
-    // 여기서 dispose하지 않는다 — 대화상자가 닫히는 애니메이션 동안 칸이
-    // 아직 이 컨트롤러를 쓴다(쓰고 나서 버린 것을 건드려 오류가 난다).
-    return name;
-  }
+          {String initial = '', String? except}) =>
+      askGroupName(context,
+          groups: pf.groups, initial: initial, except: except);
 }

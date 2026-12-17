@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
+import 'package:rebalancing_app/models/portfolio.dart';
+import 'package:rebalancing_app/screens/item_form_screen.dart';
 import 'package:rebalancing_app/screens/organize_items_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_rebalance_screen.dart';
 import 'package:rebalancing_app/screens/rebalance_proposal_screen.dart';
@@ -279,6 +281,115 @@ void main() {
           grouped: false, threshold: 3);
       expect(t.takeException(), isNull);
       expect(find.text('−3.91%p'), findsOneWidget);
+    });
+  });
+
+  group('종목 추가', () {
+    test('묶음에 넣으면 종목 목표는 그대로, 묶음 목표가 늘어난다', () async {
+      final provider = PortfolioProvider();
+      await provider.addPortfolio(pensionFixture());
+      final pf = provider.getPortfolio('p')!;
+      final bonds = pf.groups.firstWhere((g) => g.name == '채권');
+
+      await provider.addItem(
+          'p', PortfolioItem(id: 'tlt', name: '미국장기채', targetWeight: 5),
+          groupId: bonds.id);
+      final tlt = pf.items.firstWhere((i) => i.id == 'tlt');
+      expect(tlt.targetWeight, closeTo(5, 1e-9));
+      expect(pf.groupOf(tlt)!.id, bonds.id);
+      expect(bonds.targetWeight, closeTo(45, 1e-9));
+      // 다른 채권 종목의 실제 목표도 그대로
+      expect(pf.items.firstWhere((i) => i.id == 'ust').targetWeight,
+          closeTo(16, 1e-9));
+
+      await provider.addItem(
+          'p', PortfolioItem(id: 'reit', name: '리츠', targetWeight: 0),
+          newGroupName: '대체');
+      final reit = pf.items.firstWhere((i) => i.id == 'reit');
+      expect(pf.groupOf(reit)!.name, '대체');
+      expect(reit.targetWeight, 0);
+    });
+
+    Future<List<Object>> form(WidgetTester t, {required bool withGroups}) async {
+      final calls = <Object>[];
+      final pf = pensionFixture();
+      t.view.devicePixelRatio = 1.0;
+      t.view.physicalSize = const Size(320, 900);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(MaterialApp(
+        locale: const Locale('ko'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => ItemFormScreen(
+                              preset: PortfolioItem(
+                                  id: 'n',
+                                  name: 'KODEX 미국나스닥100',
+                                  ticker: '379810',
+                                  currentPrice: 18250),
+                              groups: withGroups ? pf.groups : const [],
+                              groupSizes: {
+                                for (final g in pf.groups)
+                                  g.id: pf.membersOf(g.id).length
+                              },
+                              onSave: calls.add,
+                              onSaveToGroup: (item, pick) =>
+                                  calls.add(pick),
+                            ))),
+                child: const Text('열기'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('열기'));
+      await t.pumpAndSettle();
+      return calls;
+    }
+
+    testWidgets('묶음을 쓰면 「묶음」 줄 → 시트에서 고른 묶음으로 저장', (t) async {
+      final calls = await form(t, withGroups: true);
+      expect(t.takeException(), isNull);
+      expect(find.text('묶지 않음'), findsOneWidget);
+
+      await t.tap(find.text('묶지 않음'));
+      await t.pumpAndSettle();
+      expect(find.text('어느 묶음에 넣을까요?'), findsOneWidget);
+      expect(find.text('나중에 「종목 정리」에서 바꿀 수 있습니다'), findsOneWidget);
+      expect(find.text('채권 · 3종목'), findsOneWidget);
+      expect(find.text('새 묶음 만들기'), findsOneWidget);
+      expect(t.takeException(), isNull);
+
+      await t.tap(find.text('채권 · 3종목'));
+      await t.pumpAndSettle();
+      expect(find.text('채권'), findsOneWidget);
+
+      await t.tap(find.text('추가'));
+      await t.pumpAndSettle();
+      expect(calls, hasLength(1));
+      final pick = calls.single as GroupPick;
+      expect(pick.groupId, isNotNull);
+      expect(pick.newName, isNull);
+    });
+
+    testWidgets('묶음을 안 쓰면 폼은 예전 그대로', (t) async {
+      final calls = await form(t, withGroups: false);
+      expect(find.text('묶지 않음'), findsNothing);
+      await t.tap(find.text('추가'));
+      await t.pumpAndSettle();
+      expect(calls.single, isA<PortfolioItem>());
     });
   });
 }

@@ -505,7 +505,24 @@ class _ItemSearchScreenState extends State<ItemSearchScreen> {
 
   void _openForm(BuildContext context,
       {PortfolioItem? preset, bool isCash = false}) {
-    final pf = widget.portfolio;
+    // 검색 화면은 여러 종목을 연달아 넣는 동안 열려 있다 — 방금 넣으면서 만든
+    // 묶음도 보이게 저장소에서 지금 것을 읽는다.
+    final pf = context
+            .read<PortfolioProvider>()
+            .getPortfolio(widget.portfolio.id) ??
+        widget.portfolio;
+    void added(PortfolioItem item) {
+      // 검색 화면은 **닫지 않는다.** 종목을 열 개 담으려면 열 번
+      // 처음부터 들어와야 했다. 폼은 스스로 닫히므로 여기 남아
+      // 바로 다음 종목을 담을 수 있다. 다 담았으면 사용자가 닫는다.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(context.l10n.itemAdded(item.name)),
+          duration: const Duration(seconds: 2),
+        ));
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -522,17 +539,18 @@ class _ItemSearchScreenState extends State<ItemSearchScreen> {
           otherWeights:
               pf.weighedItems.fold<double>(0, (s, i) => s + i.targetWeight),
           currency: pf.currency,
+          groups: pf.groups,
+          groupSizes: {
+            for (final g in pf.groups) g.id: pf.membersOf(g.id).length
+          },
           onSave: (item) {
             context.read<PortfolioProvider>().addItem(pf.id, item);
-            // 검색 화면은 **닫지 않는다.** 종목을 열 개 담으려면 열 번
-            // 처음부터 들어와야 했다. 폼은 스스로 닫히므로 여기 남아
-            // 바로 다음 종목을 담을 수 있다. 다 담았으면 사용자가 닫는다.
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(SnackBar(
-                content: Text(context.l10n.itemAdded(item.name)),
-                duration: const Duration(seconds: 2),
-              ));
+            added(item);
+          },
+          onSaveToGroup: (item, pick) {
+            context.read<PortfolioProvider>().addItem(pf.id, item,
+                groupId: pick.groupId, newGroupName: pick.newName);
+            added(item);
           },
         ),
       ),

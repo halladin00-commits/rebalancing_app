@@ -880,10 +880,20 @@ class PortfolioProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> addItem(String pfId, PortfolioItem item) async {
+  /// 종목을 넣는다. [groupId]나 [newGroupName]을 주면 그 묶음에 넣는다 —
+  /// 종목 목표는 넣은 그대로, 묶음 목표가 그만큼 늘어난다(「묶음으로 옮기기」와 같다).
+  Future<void> addItem(String pfId, PortfolioItem item,
+      {String? groupId, String? newGroupName}) async {
     final pf = getPortfolio(pfId);
     if (pf != null) {
       pf.items.add(item);
+      if (!item.isCash) {
+        if (newGroupName != null) {
+          pf.createGroup(newGroupName, [item.id]);
+        } else if (groupId != null && pf.groupById(groupId) != null) {
+          pf.moveToGroup([item.id], groupId);
+        }
+      }
       await _save();
     }
   }

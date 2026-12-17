@@ -6,6 +6,8 @@ import '../models/portfolio.dart';
 import '../theme/design_system.dart';
 import '../utils/share_format.dart';
 import '../widgets/custom_date_picker.dart';
+import '../widgets/group_name_dialog.dart';
+import '../widgets/group_picker_sheet.dart';
 import '../widgets/list_card.dart';
 import '../utils/date_label.dart';
 
@@ -36,6 +38,14 @@ class ItemFormScreen extends StatefulWidget {
   /// 고치는 종목이 든 묶음 — 이름을 보여 주는 데만 쓴다.
   final ItemGroup? group;
 
+  /// 새 종목을 넣을 수 있는 묶음과 그 종목 수. 비어 있으면(묶음을 안 쓰는
+  /// 포트) 「묶음」 줄을 아예 안 그린다 — 묶음을 안 쓰는 사람의 폼은 그대로.
+  final List<ItemGroup> groups;
+  final Map<String, int> groupSizes;
+
+  /// 새 종목을 묶음에 넣어 저장할 때 [onSave] 대신 불린다.
+  final void Function(PortfolioItem item, GroupPick pick)? onSaveToGroup;
+
   const ItemFormScreen({
     super.key,
     this.item,
@@ -43,11 +53,21 @@ class ItemFormScreen extends StatefulWidget {
     this.currency = 'KRW',
     this.otherWeights = 0,
     this.group,
+    this.groups = const [],
+    this.groupSizes = const {},
+    this.onSaveToGroup,
     required this.onSave,
   });
 
   @override
   State<ItemFormScreen> createState() => _ItemFormScreenState();
+}
+
+/// 새 종목을 넣을 묶음 — 있는 묶음([groupId]) 또는 새로 만들 묶음([newName]).
+class GroupPick {
+  final String? groupId;
+  final String? newName;
+  const GroupPick({this.groupId, this.newName});
 }
 
 class _ItemFormScreenState extends State<ItemFormScreen> {
@@ -67,6 +87,17 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   String? _error;
 
   bool get _isEdit => widget.item != null;
+
+  /// 새 종목을 넣을 묶음. 둘 다 null이면 묶지 않음.
+  String? _pickGroupId;
+  String? _pickNewName;
+
+  /// 「묶음」 줄을 그리는가 — 새 종목이고, 예수금이 아니고, 포트에 묶음이 있을 때.
+  bool get _canPickGroup =>
+      !_isEdit &&
+      !_isCash &&
+      widget.groups.isNotEmpty &&
+      widget.onSaveToGroup != null;
 
   /// 묶인 종목인가. 목표는 **묶음 목표 × 묶음 안 비중**이라 여기서 못 고친다 —
   /// 한 종목만 바꾸면 묶음 안 합이 100%에서 벗어난다. 묶음 안 비중 화면에서
@@ -209,6 +240,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                       (v) => setState(() => _inWeight = v)),
                 ],
                 if (!_isEdit && !_isCash) _dateRow(context),
+                if (_canPickGroup) _groupRow(context),
               ]),
               if (_error != null) ...[
                 const SizedBox(height: 10),
@@ -544,6 +576,80 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     );
   }
 
+  // ── 묶음 고르기 (새 종목) ──
+
+  String get _groupValue {
+    if (_pickNewName != null) {
+      return _isKo ? '새 묶음 「$_pickNewName」' : 'New "$_pickNewName"';
+    }
+    for (final g in widget.groups) {
+      if (g.id == _pickGroupId) return g.name;
+    }
+    return _isKo ? '묶지 않음' : 'None';
+  }
+
+  Widget _groupRow(BuildContext context) {
+    return InkWell(
+      onTap: _pickGroup,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(children: [
+          Text(_isKo ? '묶음' : 'Group',
+              style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: context.textSecondary)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(_groupValue,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: context.textPrimary)),
+          ),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_right, size: 20, color: context.textTertiary),
+        ]),
+      ),
+    );
+  }
+
+  /// 「어느 묶음에 넣을까요?」 — 묶지 않음 · 있는 묶음 · 새 묶음 만들기.
+  ///
+  /// 목표 비중은 위 칸에 넣은 전체 대비 숫자 그대로다. 묶음 목표가 그만큼
+  /// 늘어난다(종목 정리의 「묶음으로 옮기기」와 같은 규칙).
+  Future<void> _pickGroup() async {
+    final picked = await showGroupPickerSheet(
+      context,
+      groups: widget.groups,
+      sizes: widget.groupSizes,
+      current: _pickNewName != null
+          ? groupPickCreate
+          : (_pickGroupId ?? groupPickNone),
+      createLabel: _pickNewName != null
+          ? (_isKo ? '새 묶음 「$_pickNewName」' : 'New "$_pickNewName"')
+          : (_isKo ? '새 묶음 만들기' : 'New group'),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == groupPickCreate) {
+      final name = await askGroupName(context,
+          groups: widget.groups, initial: _pickNewName ?? '');
+      if (name == null || !mounted) return;
+      setState(() {
+        _pickNewName = name;
+        _pickGroupId = null;
+      });
+      return;
+    }
+    setState(() {
+      _pickNewName = null;
+      _pickGroupId = picked == groupPickNone ? null : picked;
+    });
+  }
+
   // ── 저장 ──
 
   Widget _buildCta(BuildContext context) {
@@ -602,7 +708,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       ];
     }
 
-    widget.onSave(PortfolioItem(
+    final saved = PortfolioItem(
       id: widget.item?.id ?? _uid(),
       name: _nameCtl.text.trim(),
       ticker: _isCash ? '' : _ticker,
@@ -624,7 +730,13 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       currentPrice: _isCash ? 1.0 : price,
       avgPrice: avg,
       transactions: List.of(txs),
-    ));
+    );
+    if (_canPickGroup && (_pickGroupId != null || _pickNewName != null)) {
+      widget.onSaveToGroup!(
+          saved, GroupPick(groupId: _pickGroupId, newName: _pickNewName));
+    } else {
+      widget.onSave(saved);
+    }
     Navigator.pop(context);
   }
 }

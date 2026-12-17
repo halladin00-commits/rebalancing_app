@@ -11,6 +11,7 @@ import '../services/undo_service.dart';
 import '../theme/design_system.dart';
 import '../utils/money_format.dart';
 import '../utils/share_format.dart';
+import '../widgets/group_picker_sheet.dart';
 
 /// 잔고 캡처 불러오기를 **눈에 띄는 자리**(첫 화면·종목 추가)에 내놓을까.
 ///
@@ -46,6 +47,9 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
 
   /// 고른 줄 — 줄의 순번.
   final _picked = <int>{};
+
+  /// 새 종목을 넣을 묶음 — 줄의 순번 → 묶음 id. 없으면 묶지 않음.
+  final _rowGroup = <int, String>{};
 
   bool _busy = false;
   bool _checkingPrices = false;
@@ -106,6 +110,7 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
                     setState(() {
                       _rows = null;
                       _picked.clear();
+                      _rowGroup.clear();
                     });
                   } else {
                     Navigator.pop(context);
@@ -570,6 +575,23 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
                 ),
               ),
             ],
+            // 묶음을 쓰는 포트면 새 종목마다 어느 묶음에 넣을지 고른다.
+            // 목표 0%로 들어가므로 묶음 목표는 바뀌지 않는다.
+            if (r.existing == null && canPick && pf.hasGroups) ...[
+              const SizedBox(height: 4),
+              GestureDetector(
+                onTap: () => _chooseGroup(context, pf, i),
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text('${_groupLabel(pf, i)} ›',
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: context.brand)),
+                ),
+              ),
+            ],
           ]),
         ),
       ]),
@@ -577,6 +599,35 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
     if (onTap == null) return row;
     return GestureDetector(
         onTap: onTap, behavior: HitTestBehavior.opaque, child: row);
+  }
+
+  bool get _isKo => Localizations.localeOf(context).languageCode == 'ko';
+
+  String _groupLabel(Portfolio pf, int i) {
+    final g = pf.groupById(_rowGroup[i]);
+    final name = g?.name ?? (_isKo ? '묶지 않음' : 'None');
+    return _isKo ? '묶음: $name' : 'Group: $name';
+  }
+
+  Future<void> _chooseGroup(BuildContext context, Portfolio pf, int i) async {
+    final groups = [
+      for (final g in pf.groups)
+        if (pf.membersOf(g.id).isNotEmpty) g
+    ];
+    final picked = await showGroupPickerSheet(
+      context,
+      groups: groups,
+      sizes: {for (final g in groups) g.id: pf.membersOf(g.id).length},
+      current: _rowGroup[i] ?? groupPickNone,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (picked == groupPickNone) {
+        _rowGroup.remove(i);
+      } else {
+        _rowGroup[i] = picked;
+      }
+    });
   }
 
   /// 후보 중에서 종목을 고른다 — 그렇게 시작하는 종목이 여럿이거나, 이름이
@@ -759,7 +810,7 @@ class _HoldingsImportScreenState extends State<HoldingsImportScreen> {
       if (!r.addable) continue;
       final id = '${now.millisecondsSinceEpoch.toRadixString(36)}_s${seq++}';
       final item = newItemFromScan(r, id, now);
-      await provider.addItem(pf.id, item);
+      await provider.addItem(pf.id, item, groupId: _rowGroup[i]);
       createdIds.add(id);
       undoTx.add((itemId: id, txId: item.transactions.single.id));
     }

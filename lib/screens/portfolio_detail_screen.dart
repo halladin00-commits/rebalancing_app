@@ -188,6 +188,10 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
               .fold<double>(0, (s, i) => s + i.targetWeight),
           currency: pf.currency,
           group: item == null ? null : pf.groupOf(item),
+          groups: item == null ? pf.groups : const [],
+          groupSizes: {
+            for (final g in pf.groups) g.id: pf.membersOf(g.id).length
+          },
           onSave: (newItem) {
             final p = context.read<PortfolioProvider>();
             if (item != null) {
@@ -196,6 +200,10 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
               p.addItem(pf.id, newItem);
             }
           },
+          onSaveToGroup: (newItem, pick) => context
+              .read<PortfolioProvider>()
+              .addItem(pf.id, newItem,
+                  groupId: pick.groupId, newGroupName: pick.newName),
         ),
       ),
     );
