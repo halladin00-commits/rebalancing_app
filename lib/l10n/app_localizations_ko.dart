@@ -948,7 +948,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String driftedTogether(int count) {
-    return '허용 밖 $count종목 함께';
+    return '$count종목 함께';
   }
 
   @override

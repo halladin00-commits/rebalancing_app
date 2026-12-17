@@ -7,6 +7,7 @@ import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/screens/organize_items_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_rebalance_screen.dart';
+import 'package:rebalancing_app/screens/rebalance_proposal_screen.dart';
 import 'package:rebalancing_app/screens/target_weights_screen.dart';
 
 import 'fixtures/pension.dart';
@@ -23,6 +24,8 @@ void main() {
     Widget Function(String groupId) home, {
     Size size = const Size(390, 900),
     double scale = 1.0,
+    bool grouped = true,
+    double threshold = 5,
   }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = size;
@@ -30,9 +33,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final provider = PortfolioProvider();
-    final pf = pensionFixture();
+    final pf = pensionFixture(grouped: grouped, threshold: threshold);
     await tester.runAsync(() => provider.addPortfolio(pf));
-    final bondsId = pf.groups.firstWhere((g) => g.name == '채권').id;
+    final bondsId = grouped
+        ? pf.groups.firstWhere((g) => g.name == '채권').id
+        : '';
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -166,6 +171,114 @@ void main() {
       expect(pf.groupOf(gold)?.name, '채권');
       expect(gold.targetWeight, closeTo(10, 1e-9));
       expect(pf.groupOf(gold)!.targetWeight, closeTo(50, 1e-9));
+    });
+  });
+
+  group('조정 제안', () {
+    for (final (size, scale) in [
+      (const Size(390, 2000), 1.0),
+      (const Size(320, 2400), 1.3),
+    ]) {
+      testWidgets('${size.width.toInt()}dp × $scale — 묶음 머리줄 · 두 줄 결론',
+          (t) async {
+        await pump(t, (_) => const RebalanceProposalScreen(portfolioId: 'p'),
+            size: size, scale: scale);
+        expect(t.takeException(), isNull);
+
+        // 결론 — 묶음 줄과 채권 안 줄 (시안 숫자)
+        expect(find.text('조정 후 최대 편차'), findsOneWidget);
+        expect(find.text('모두 허용 안'), findsOneWidget);
+        expect(find.text('묶음'), findsOneWidget);
+        expect(find.text('+2.46%p  →  −0.03%p'), findsOneWidget);
+        expect(find.text('채권 안'), findsOneWidget);
+        expect(find.text('+11.9%p  →  −0.2%p'), findsOneWidget);
+        expect(find.text('허용 ±5%p'), findsOneWidget);
+        expect(find.text('허용 ±10%p'), findsOneWidget);
+        expect(find.text('6건을 모두 주문했을 때'), findsOneWidget);
+
+        // 묶음 머리줄 · 묶음 안 종목은 묶음 안 비중
+        expect(find.text('주식 · 2건 · 52.46% → 49.97%'), findsOneWidget);
+        expect(find.text('채권 · 3건 · 37.84% → 40.01%'), findsOneWidget);
+        expect(find.text('63.1% → 60.1%'), findsOneWidget);
+        expect(find.text('36.9% → 39.9%'), findsOneWidget);
+        expect(find.text('51.9% → 40.0%'), findsOneWidget);
+        expect(find.text('32.0% → 40.1%'), findsOneWidget);
+        expect(find.text('16.1% → 19.8%'), findsOneWidget);
+        // 묶지 않은 금은 전체 비중
+        expect(find.text('9.70% → 10.00%'), findsOneWidget);
+        expect(find.text('묶음 체크를 끄면 그 묶음이 통째로 빠집니다.'),
+            findsOneWidget);
+
+        // 순서 — 묶음(주식 · 채권) 다음 묶지 않은 금
+        final y = [
+          '주식 · 2건 · 52.46% → 49.97%',
+          'TIGER 미국S&P500',
+          '채권 · 3건 · 37.84% → 40.01%',
+          'TIGER 미국채10년선물',
+          'ACE KRX금현물',
+        ].map((s) => t.getTopLeft(find.text(s)).dy).toList();
+        for (var i = 1; i < y.length; i++) {
+          expect(y[i], greaterThan(y[i - 1]), reason: '$i번째 줄 순서');
+        }
+      });
+    }
+
+    testWidgets('주식 · 금을 끄면 채권 안에서만 맞춘다', (t) async {
+      await pump(t, (_) => const RebalanceProposalScreen(portfolioId: 'p'),
+          size: const Size(390, 2000));
+
+      await t.tap(find.bySemanticsLabel('주식 묶음 전체'));
+      await t.pumpAndSettle();
+      final goldRow = find
+          .ancestor(of: find.text('ACE KRX금현물'), matching: find.byType(Container))
+          .first;
+      await t.tap(find.descendant(
+          of: goldRow, matching: find.byIcon(Icons.check_circle)));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+
+      // 주식 · 금은 그대로, 채권만 거래
+      expect(find.text('함께 실행할 3건'), findsOneWidget);
+      expect(find.textContaining('주식 · 0건'), findsOneWidget);
+      expect(find.text('63.1% 그대로 · +3.1%p'), findsOneWidget);
+      expect(find.text('9.70% 그대로 · −0.30%p'), findsOneWidget);
+      // 채권 안은 목표(40 · 40 · 20) 가까이로
+      expect(find.textContaining('+11.9%p  →  '), findsOneWidget);
+      expect(find.text('모두 허용 안'), findsOneWidget);
+    });
+
+    testWidgets('묶음이 없으면 예전 그대로 — 한 줄 결론 · 머리줄 없음', (t) async {
+      await pump(t, (_) => const RebalanceProposalScreen(portfolioId: 'p'),
+          size: const Size(390, 2000), grouped: false, threshold: 3);
+      expect(t.takeException(), isNull);
+
+      expect(find.text('조정 후 최대 편차'), findsOneWidget);
+      expect(find.text('허용 ±3%p'), findsOneWidget);
+      expect(find.text('허용 안'), findsOneWidget);
+      expect(find.text('−3.91%p'), findsOneWidget);
+      expect(find.text('묶음'), findsNothing);
+      expect(find.textContaining('묶음 체크'), findsNothing);
+      expect(find.textContaining(' · 2건 · '), findsNothing);
+      // 종목 줄은 전체 비중(두 자리)
+      expect(find.text('9.70% → 10.00%'), findsOneWidget);
+
+      // 하나 빼도 「뺀 몫」 고르기가 묶음 판정으로 돈다
+      final goldRow = find
+          .ancestor(of: find.text('ACE KRX금현물'), matching: find.byType(Container))
+          .first;
+      await t.tap(find.descendant(
+          of: goldRow, matching: find.byIcon(Icons.check_circle)));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('9.70% 그대로 · −0.30%p'), findsOneWidget);
+    });
+
+    testWidgets('묶음이 없어도 320dp × 1.3에서 넘치지 않는다', (t) async {
+      await pump(t, (_) => const RebalanceProposalScreen(portfolioId: 'p'),
+          size: const Size(320, 2400), scale: 1.3,
+          grouped: false, threshold: 3);
+      expect(t.takeException(), isNull);
+      expect(find.text('−3.91%p'), findsOneWidget);
     });
   });
 }

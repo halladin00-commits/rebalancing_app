@@ -625,7 +625,7 @@
       }
     }
   },
-  "driftedTogether": "허용 밖 {count}종목 함께",
+  "driftedTogether": "{count}종목 함께",
   "@driftedTogether": {
     "placeholders": {
       "count": {

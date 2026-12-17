@@ -205,6 +205,34 @@ void main() {
       final after = Rebalancer.checks(pf, weights: w);
       expect(after.every((c) => c.drift.abs() < 1e-9), isTrue);
     });
+
+    test('주식 · 금을 빼면 채권 안에서만 맞춘다 (조정 제안 묶음 체크)', () {
+      final pf = pension();
+      final rb = Rebalancer.calculate(pf,
+          excludeIds: {'spx', 'k200', 'gold'})!;
+      final r = {for (final x in rb.results) x.id: x};
+      for (final id in ['spx', 'k200', 'gold']) {
+        expect(r[id]!.delta, 0, reason: '$id는 그대로');
+      }
+      const bonds = ['ust', 'ktb', 'corp'];
+      final now = bonds.fold(0.0, (s, id) => s + r[id]!.currentWeight);
+      final after = bonds.fold(0.0, (s, id) => s + r[id]!.finalWeight);
+      // 채권 돈은 채권 안에서만 돈다 — 남는 잔돈(한 주 값 미만)만 빠진다
+      expect(after, lessThanOrEqualTo(now + 1e-9));
+      expect(now - after, lessThan(0.2));
+      // 채권 안 비중이 목표(40 · 40 · 20) 가까이로
+      final inner = {for (final id in bonds) id: r[id]!.finalWeight / after * 100};
+      expect(inner['ust'], closeTo(40, 1));
+      expect(inner['ktb'], closeTo(40, 1));
+      expect(inner['corp'], closeTo(20, 1));
+      // 조정 후 판정 — 채권 안은 허용 안
+      final checks = Rebalancer.checks(pf,
+          weights: {for (final x in rb.results) x.id: x.finalWeight});
+      expect(
+          checks.where((c) => c.scope == DriftScope.inner && c.group!.name == '채권')
+              .every((c) => !c.exceeds),
+          isTrue);
+    });
   });
 
   group('알림', () {

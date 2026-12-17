@@ -141,7 +141,9 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
                             ...?_buildSpreadChoice(context, pf, rb, baseDeltas),
                             _buildSectionTitle(context, trades.length),
                             const SizedBox(height: 7),
-                            _buildProposalCard(context, pf, shown, baseDeltas),
+                            _buildProposalCard(
+                                context, pf, rb, shown, baseDeltas),
+                            if (pf.hasGroups) _buildGroupNote(context),
                             const SizedBox(height: 9),
                             ...?_buildCashLedger(context, pf, rb, trades),
                             ...?_buildOrderNote(context, pf, trades),
@@ -289,10 +291,8 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
       children: [
         CaptureCard(
           title: l10n.togetherNTrades(trades.length),
-          children: [
-            for (final r in shown)
-              _buildTradeBlock(context, pf, r, baseDeltas, tappable: false),
-          ],
+          children:
+              _tradeRows(context, pf, rb, shown, baseDeltas, tappable: false),
         ),
         const SizedBox(height: 14),
         CaptureCard(
@@ -449,6 +449,7 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
   // ── 조정 카드 ──
 
   Widget _buildProposalCard(BuildContext context, Portfolio pf,
+      RebalanceResult rb,
       List<RebalanceItemResult> shown, Map<String, double>? baseDeltas) {
     return Container(
       decoration: BoxDecoration(
@@ -460,8 +461,153 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(children: [
-        for (final r in shown) _buildTradeBlock(context, pf, r, baseDeltas),
+      child: Column(children: _tradeRows(context, pf, rb, shown, baseDeltas)),
+    );
+  }
+
+  /// 매매 줄들 — **화면과 그림이 같이 쓴다.**
+  ///
+  /// 묶음이 있으면 다른 화면과 같은 트리 순서(묶음 → 묶지 않은 종목)로,
+  /// 묶음마다 머리줄을 단다. 묶음 안 종목은 **묶음 안 비중**으로 보인다 —
+  /// 리밸런싱 화면이 그렇게 보여 줬으니 여기서 갑자기 전체 비중이면 숫자가
+  /// 안 이어진다. 거래도 제외도 없는 묶음(이미 목표에 딱 맞음)은 머리줄도 없다.
+  List<Widget> _tradeRows(BuildContext context, Portfolio pf,
+      RebalanceResult rb, List<RebalanceItemResult> shown,
+      Map<String, double>? baseDeltas,
+      {bool tappable = true}) {
+    if (!pf.hasGroups) {
+      return [
+        for (final r in shown)
+          _buildTradeBlock(context, pf, r, baseDeltas, tappable: tappable),
+      ];
+    }
+    final byId = {for (final r in rb.results) r.id: r};
+    final shownIds = {for (final r in shown) r.id};
+    final out = <Widget>[];
+    for (final node in pf.tree) {
+      if (!node.isGroup) {
+        final r = byId[node.item!.id];
+        if (r != null && shownIds.contains(r.id)) {
+          out.add(_buildTradeBlock(context, pf, r, baseDeltas,
+              tappable: tappable));
+        }
+        continue;
+      }
+      final rows = [
+        for (final m in node.members)
+          if (shownIds.contains(m.id) && byId[m.id] != null) byId[m.id]!,
+      ];
+      if (rows.isEmpty) continue;
+      double now = 0, after = 0;
+      for (final m in node.members) {
+        now += byId[m.id]?.currentWeight ?? 0;
+        after += byId[m.id]?.finalWeight ?? 0;
+      }
+      out.add(_groupHeaderRow(context, node.group!, node.members, rows,
+          now: now, after: after, tappable: tappable));
+      for (final r in rows) {
+        out.add(_buildTradeBlock(context, pf, r, baseDeltas,
+            tappable: tappable, groupNow: now, groupAfter: after));
+      }
+    }
+    return out;
+  }
+
+  /// 묶음 머리줄 — 「주식 · 2건 · 52.46% → 50.09%」 + 묶음 통째 체크.
+  ///
+  /// 체크를 끄면 그 묶음 종목이 **전부** 빠진다(거래가 없던 종목까지 —
+  /// 그래야 「이 묶음은 건드리지 마」가 된다). 일부만 빠져 있으면 반쯤 찬
+  /// 표시를 하고, 누르면 전부 뺀다. 전부 빠져 있을 때 누르면 전부 넣는다.
+  Widget _groupHeaderRow(BuildContext context, ItemGroup g,
+      List<PortfolioItem> members, List<RebalanceItemResult> rows,
+      {required double now, required double after, required bool tappable}) {
+    final isKo = Localizations.localeOf(context).languageCode == 'ko';
+    final ids = [for (final m in members) m.id];
+    final offCount = ids.where(_excluded.contains).length;
+    final allOff = offCount == ids.length;
+    final someOff = offCount > 0 && !allOff;
+    final trades = rows.where((r) => !_excluded.contains(r.id) && r.delta != 0);
+    final count = trades.length;
+    final countText = isKo ? '$count건' : '$count ${count == 1 ? 'trade' : 'trades'}';
+
+    final icon = allOff
+        ? Icons.radio_button_unchecked
+        : (someOff ? Icons.remove_circle : Icons.check_circle);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: context.subtleFill,
+        border: Border(bottom: BorderSide(color: context.dividerColor)),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                  text: g.name,
+                  style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: allOff ? context.textTertiary : context.textPrimary)),
+              TextSpan(
+                  text: ' · $countText · ${_pct(now)} → ${_pct(after)}',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.textSecondary)),
+            ]),
+          ),
+        ),
+        if (tappable) ...[
+          const SizedBox(width: 8),
+          Semantics(
+            button: true,
+            checked: !allOff,
+            label: isKo ? '${g.name} 묶음 전체' : 'Whole ${g.name} group',
+            child: GestureDetector(
+              onTap: () => setState(() {
+                if (allOff) {
+                  _excluded.removeAll(ids);
+                } else {
+                  _excluded.addAll(ids);
+                }
+              }),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(icon,
+                    size: 21,
+                    color: allOff ? context.textDisabled : context.brand),
+              ),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// 목록 아래 — 묶음 머리 체크가 무엇을 하는지.
+  Widget _buildGroupNote(BuildContext context) {
+    final isKo = Localizations.localeOf(context).languageCode == 'ko';
+    final style = TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        height: 1.55,
+        color: context.textSecondary);
+    // 문장마다 줄을 나눈다 — 좁은 폰에서 문장 중간이 끊기지 않게.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(isKo
+            ? '묶음 체크를 끄면 그 묶음이 통째로 빠집니다.'
+            : 'Uncheck a group to leave all of it as is.',
+            style: style),
+        Text(isKo
+            ? '나머지를 끄면 한 묶음 안에서만 맞춥니다.'
+            : 'Uncheck the rest to rebalance inside one group.',
+            style: style),
       ]),
     );
   }
@@ -473,6 +619,7 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
   /// "이걸 다 하면 포트가 어디에 서는가" 하나이므로 맨 위로 올리고 키웠다.
   Widget _buildHeadline(BuildContext context, Portfolio pf, RebalanceResult rb,
       List<RebalanceItemResult> trades) {
+    if (pf.hasGroups) return _buildGroupHeadline(context, pf, rb, trades);
     final l10n = context.l10n;
     final threshold = pf.rebalancingThreshold;
 
@@ -529,25 +676,40 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         ),
         const SizedBox(height: 7),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
           children: [
-            Text(_pp(maxNow),
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: context.warningText)),
-            const SizedBox(width: 9),
-            Icon(Icons.arrow_forward, size: 17, color: context.textHint),
-            const SizedBox(width: 9),
-            Text(_pp(maxAfter),
-                style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: within ? context.brandOnLight : context.warningText)),
-            const Spacer(),
+            // 좁은 폰 · 큰 글씨(320dp · 1.3배)에서는 배지와 한 줄에 안 들어간다 —
+            // 숫자가 자리에 맞게 줄어든다.
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(_pp(maxNow),
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: context.warningText)),
+                    const SizedBox(width: 9),
+                    Icon(Icons.arrow_forward,
+                        size: 17, color: context.textHint),
+                    const SizedBox(width: 9),
+                    Text(_pp(maxAfter),
+                        style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                            color: within
+                                ? context.brandOnLight
+                                : context.warningText)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             if (threshold > 0)
               Container(
                 padding:
@@ -585,14 +747,177 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     );
   }
 
+  /// 묶음이 있을 때의 결론 — 「묶음」 줄과 「채권 안」 줄 (자산군 묶기 시안).
+  ///
+  /// 허용 폭이 둘이라(포트 · 묶음마다) 숫자 하나로는 말할 수 없다.
+  /// 윗줄은 묶음과 묶지 않은 종목(포트 허용 편차), 아랫줄은 **지금이든 조정
+  /// 후든 가장 벗어난 묶음 하나**의 안쪽(그 묶음 허용 편차). 한 줄 안에서는
+  /// 같은 범위의 지금 → 후를 견준다.
+  Widget _buildGroupHeadline(BuildContext context, Portfolio pf,
+      RebalanceResult rb, List<RebalanceItemResult> trades) {
+    final l10n = context.l10n;
+    final isKo = Localizations.localeOf(context).languageCode == 'ko';
+    final now = Rebalancer.checks(pf,
+        weights: {for (final r in rb.results) r.id: r.currentWeight});
+    final after = Rebalancer.checks(pf,
+        weights: {for (final r in rb.results) r.id: r.finalWeight});
+
+    // checks는 이미 허용 폭 대비 큰 순이다
+    DriftCheck? first(Iterable<DriftCheck> cs) => cs.isEmpty ? null : cs.first;
+    final topNow = first(now.where((c) => c.scope != DriftScope.inner));
+    final topAfter = first(after.where((c) => c.scope != DriftScope.inner));
+    final worstInner =
+        first([...now, ...after].where((c) => c.scope == DriftScope.inner)
+            .toList()
+          ..sort((a, b) {
+            final s = b.severity.compareTo(a.severity);
+            return s != 0 ? s : b.drift.abs().compareTo(a.drift.abs());
+          }));
+    final g = worstInner?.group;
+    final innerNow = g == null
+        ? null
+        : first(now.where(
+            (c) => c.scope == DriftScope.inner && c.group!.id == g.id));
+    final innerAfter = g == null
+        ? null
+        : first(after.where(
+            (c) => c.scope == DriftScope.inner && c.group!.id == g.id));
+
+    bool outside(DriftCheck c) => c.tolerance > 0 && c.exceeds;
+    final out = after.where(outside).toList();
+    final within = out.isEmpty;
+    // 남은 편차가 **뺀 종목 때문만**이면 그렇다고 말해준다
+    bool fromExcluded(DriftCheck c) => c.item != null
+        ? _excluded.contains(c.item!.id)
+        : pf.membersOf(c.group!.id).every((m) => _excluded.contains(m.id));
+    final onlyExcludedOut = out.isNotEmpty && out.every(fromExcluded);
+
+    Widget line(String label, DriftCheck? n, DriftCheck? a, int digits) {
+      if (n == null || a == null) return const SizedBox.shrink();
+      final tol = n.tolerance;
+      // 좁은 폰 · 큰 글씨에서는 허용 폭이 아래로 내려간다 (넘치지 않게).
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 2,
+          children: [
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 64),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Text(label,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.textSecondary)),
+                  ),
+                ),
+                Text.rich(TextSpan(children: [
+                  TextSpan(
+                      text: fmtPp(n.drift, isKo, digits: digits),
+                      style: TextStyle(
+                          fontWeight:
+                              outside(n) ? FontWeight.w800 : FontWeight.w600,
+                          color: outside(n)
+                              ? context.warningText
+                              : context.textStrong)),
+                  TextSpan(
+                      text: '  →  ',
+                      style: TextStyle(color: context.textHint)),
+                  TextSpan(
+                      text: fmtPp(a.drift, isKo, digits: digits),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: outside(a)
+                              ? context.warningText
+                              : context.brandOnLight)),
+                ]), style: const TextStyle(fontSize: 15, letterSpacing: -0.3)),
+              ],
+            ),
+            if (tol > 0)
+              Text(l10n.toleranceLabel(_trimZero(tol)),
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.textTertiary)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+      decoration: BoxDecoration(
+        color: context.cardBg,
+        borderRadius: BorderRadius.circular(DS.listCardRadius),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x0D16130F), blurRadius: 2, offset: Offset(0, 1)),
+        ],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(l10n.maxDriftAfter,
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: context.textStrong)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: within ? context.pnlUpTint : context.pnlDownTint,
+              borderRadius: BorderRadius.circular(DS.chipRadius),
+            ),
+            child: Text(
+                within
+                    ? (isKo ? '모두 허용 안' : 'All within')
+                    : l10n.nOutOfRange(out.length),
+                style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: within ? context.brandOnLight : context.warningText)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        line(isKo ? '묶음' : 'Groups', topNow, topAfter, 2),
+        if (g != null)
+          line(isKo ? '${g.name} 안' : 'In ${g.name}', innerNow, innerAfter, 1),
+        const SizedBox(height: 8),
+        Text(
+          onlyExcludedOut
+              ? '${l10n.planMustRunAll(trades.length)} — '
+                  '${l10n.excludedOnlyOutside(out.first.name(isKo))}'
+              : l10n.planMustRunAll(trades.length),
+          style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              height: 1.55,
+              color: context.textSecondary),
+        ),
+      ]),
+    );
+  }
+
   /// `함께 실행할 3건` · 우측에 `체크를 끄면 재계산`
   Widget _buildSectionTitle(BuildContext context, int count) {
     final l10n = context.l10n;
+    // 좁은 폰 · 큰 글씨(320dp · 1.3배)에서는 한 줄에 둘이 안 들어간다 —
+    // 오른쪽 안내가 아래 줄로 내려간다.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 8,
+        runSpacing: 2,
         children: [
           Text(l10n.togetherNTrades(count),
               style: TextStyle(
@@ -600,7 +925,6 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.2,
                   color: context.textPrimary)),
-          const Spacer(),
           Text(l10n.uncheckToRecalc,
               style: TextStyle(
                   fontSize: 11,
@@ -635,12 +959,31 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
   /// 화면과 같다 — 그림에서는 못 누르니 있으면 거짓말이 된다.
   Widget _buildTradeBlock(BuildContext context, Portfolio pf,
       RebalanceItemResult r, Map<String, double>? baseDeltas,
-      {bool tappable = true}) {
+      {bool tappable = true, double? groupNow, double? groupAfter}) {
     final pnlColors = context.watch<PnlColorNotifier>();
     final l10n = context.l10n;
     final item = pf.items.firstWhere((i) => i.id == r.id);
     final off = _excluded.contains(r.id);
     final isBuy = r.delta > 0;
+
+    // 묶음 안 종목은 묶음 안 비중(한 자리)으로 — 리밸런싱 화면과 같은 숫자.
+    final inner = groupNow != null && groupAfter != null;
+    final String weightText;
+    if (inner) {
+      final isKo = Localizations.localeOf(context).languageCode == 'ko';
+      String p1(double v) => '${v.toStringAsFixed(1)}%';
+      final nowIn = groupNow > 0 ? r.currentWeight / groupNow * 100 : 0.0;
+      final afterIn = groupAfter > 0 ? r.finalWeight / groupAfter * 100 : 0.0;
+      weightText = off
+          ? l10n.keptAsIsDrift(
+              p1(nowIn), fmtPp(nowIn - item.groupWeight, isKo, digits: 1))
+          : '${p1(nowIn)} → ${p1(afterIn)}';
+    } else {
+      weightText = off
+          ? l10n.keptAsIsDrift(_pct(r.currentWeight),
+              _pp(r.currentWeight - item.targetWeight))
+          : '${_pct(r.currentWeight)} → ${_pct(r.finalWeight)}';
+    }
 
     final prev = baseDeltas?[r.id];
     final changed = !off &&
@@ -707,11 +1050,7 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
               ],
             ]),
             const SizedBox(height: 3),
-            Text(
-                off
-                    ? l10n.keptAsIsDrift(_pct(r.currentWeight),
-                        _pp(r.currentWeight - item.targetWeight))
-                    : '${_pct(r.currentWeight)} → ${_pct(r.finalWeight)}',
+            Text(weightText,
                 style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -784,15 +1123,12 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     );
   }
 
-  /// 조정 뒤 남는 최대 편차 (%p).
-  double _maxDriftAfter(Portfolio pf, RebalanceResult rb) {
-    double worst = 0;
-    for (final r in rb.results) {
-      final item = pf.items.firstWhere((i) => i.id == r.id);
-      final after = r.finalWeight - item.targetWeight;
-      if (after.abs() > worst.abs()) worst = after;
-    }
-    return worst;
+  /// 조정 뒤 가장 벗어난 줄 — 묶음 판정과 같은 기준(허용 폭 대비 크기).
+  /// 묶음이 없으면 편차가 가장 큰 종목이다.
+  DriftCheck? _worstAfter(Portfolio pf, RebalanceResult rb) {
+    final cs = Rebalancer.checks(pf,
+        weights: {for (final r in rb.results) r.id: r.finalWeight});
+    return cs.isEmpty ? null : cs.first;
   }
 
   /// 뺀 몫을 어디로 보낼까 (시안 v20b).
@@ -834,13 +1170,20 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     // 경고를 띄우는 게 오히려 거짓말이 된다.
     final other = Rebalancer.calculate(pf,
         excludeIds: _excluded, redistributeExcluded: !_redistribute);
-    final threshold = pf.rebalancingThreshold;
     String? consequence;
-    if (other != null && threshold > 0) {
-      final d = _maxDriftAfter(pf, other);
-      final now = _maxDriftAfter(pf, rb);
-      if (d.abs() >= threshold && d.abs() > now.abs() + 0.005) {
-        consequence = l10n.wouldExceedBy(_pp(d));
+    if (other != null) {
+      final d = _worstAfter(pf, other);
+      final now = _worstAfter(pf, rb);
+      // 허용 폭이 같으면(묶음 없음) |d| > |now| + 0.005 와 같다
+      if (d != null &&
+          d.tolerance > 0 &&
+          d.exceeds &&
+          d.drift.abs() > (now?.severity ?? 0) * d.tolerance + 0.005) {
+        final inner = d.scope == DriftScope.inner;
+        final v = fmtPp(d.drift, isKo, digits: inner ? 1 : 2);
+        consequence = l10n.wouldExceedBy(inner
+            ? (isKo ? '${d.group!.name} 안 $v' : '$v in ${d.group!.name}')
+            : v);
       }
     }
 

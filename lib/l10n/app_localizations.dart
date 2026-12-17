@@ -1769,7 +1769,7 @@ abstract class AppLocalizations {
   /// No description provided for @driftedTogether.
   ///
   /// In ko, this message translates to:
-  /// **'허용 밖 {count}종목 함께'**
+  /// **'{count}종목 함께'**
   String driftedTogether(int count);
 
   /// No description provided for @selectedExcluded.

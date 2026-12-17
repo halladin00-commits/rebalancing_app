@@ -615,7 +615,7 @@
       }
     }
   },
-  "driftedTogether": "{count} drifted holdings together",
+  "driftedTogether": "{count} holdings together",
   "@driftedTogether": {
     "placeholders": {
       "count": {

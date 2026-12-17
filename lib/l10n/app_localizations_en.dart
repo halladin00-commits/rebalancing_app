@@ -969,7 +969,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String driftedTogether(int count) {
-    return '$count drifted holdings together';
+    return '$count holdings together';
   }
 
   @override
