@@ -426,12 +426,20 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
 
   Widget _buildCard(BuildContext context, Portfolio pf, bool isKo,
       {bool forCapture = false}) {
-    final drifts = Rebalancer.allDrifts(pf);
+    final checks = Rebalancer.checks(pf);
     final over = Rebalancer.driftExceeding(pf);
     final needsAdjusting = over.isNotEmpty;
 
-    // 편차가 가장 큰 종목 (allDrifts는 편차 절댓값 내림차순)
-    final maxDrift = drifts.isEmpty ? 0.0 : drifts.first.drift;
+    // 허용 폭 대비 가장 벗어난 줄 (리밸런싱 화면 머리글의 「최대 편차」와 같다).
+    // 묶음 안 종목이면 단위가 다르다 — 「채권 안」을 붙인다.
+    final top = checks.isEmpty ? null : checks.first;
+    final maxDriftText = top == null
+        ? fmtPp(0, isKo)
+        : top.scope == DriftScope.inner
+            ? (isKo
+                ? '${top.group!.name} 안 ${fmtPp(top.drift, isKo, digits: 1)}'
+                : '${fmtPp(top.drift, isKo, digits: 1)} in ${top.group!.name}')
+            : fmtPp(top.drift, isKo);
     final blocker = Rebalancer.driftBlocker(pf);
     final hasPrices = blocker == null;
 
@@ -509,16 +517,7 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
               const SizedBox(height: 13),
               WeightBar(
                 threshold: pf.rebalancingThreshold,
-                segments: [
-                  for (final d in pf.items.map((i) => drifts.firstWhere(
-                      (x) => x.item.id == i.id,
-                      orElse: () =>
-                          ItemDrift(item: i, currentWeight: 0, drift: 0))))
-                    WeightSegment(
-                      currentWeight: d.currentWeight,
-                      targetWeight: d.item.targetWeight,
-                    ),
-                ],
+                segments: weightSegmentsOf(pf),
               ),
               const SizedBox(height: 11),
               Row(
@@ -549,7 +548,7 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    fmtPp(maxDrift, isKo),
+                    maxDriftText,
                     style: TextStyle(
                       fontSize: DS.sectionTitle,
                       fontWeight: FontWeight.w700,

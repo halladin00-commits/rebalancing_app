@@ -33,12 +33,16 @@ class ItemFormScreen extends StatefulWidget {
 
   final void Function(PortfolioItem) onSave;
 
+  /// 고치는 종목이 든 묶음 — 이름을 보여 주는 데만 쓴다.
+  final ItemGroup? group;
+
   const ItemFormScreen({
     super.key,
     this.item,
     this.preset,
     this.currency = 'KRW',
     this.otherWeights = 0,
+    this.group,
     required this.onSave,
   });
 
@@ -63,6 +67,11 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   String? _error;
 
   bool get _isEdit => widget.item != null;
+
+  /// 묶인 종목인가. 목표는 **묶음 목표 × 묶음 안 비중**이라 여기서 못 고친다 —
+  /// 한 종목만 바꾸면 묶음 안 합이 100%에서 벗어난다. 묶음 안 비중 화면에서
+  /// 함께 고친다.
+  bool get _grouped => widget.item?.groupId != null;
 
   /// 편집일 때 수량은 잠근다 — 보유 수량은 거래 내역에서 계산되는 결과다.
   /// 여기서 직접 고치면 거래와 어긋난다.
@@ -117,6 +126,14 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
             : 'Total ${_trim(sum)}% · ${_trim(-left)}% over');
   }
 
+  /// 묶인 종목의 목표 칸 옆 — 「채권 안 40%」.
+  String _groupNote() {
+    final gw = _trim(widget.item?.groupWeight ?? 0);
+    final name = widget.group?.name;
+    if (name == null) return _isKo ? '묶음 안 $gw%' : '$gw% in group';
+    return _isKo ? '$name 안 $gw%' : '$gw% of $name';
+  }
+
   Color _weightNoteColor(BuildContext context) =>
       (_weightSum - 100).abs() < 0.01
           ? context.brandOnLight
@@ -163,7 +180,12 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                     hint: l10n.itemNameHint),
                 // 비중에서 뺀 예수금은 목표 비중이 없다 — 칸을 두면
                 // 넣으라는 말이 되고, 넣어도 아무 데도 안 쓰인다.
-                if (!_isCash || _inWeight)
+                if (_grouped)
+                  _numRow(context, l10n.targetWeight, _weightCtl,
+                      suffix: '%',
+                      enabled: false,
+                      note: _groupNote())
+                else if (!_isCash || _inWeight)
                   _numRow(context, l10n.targetWeight, _weightCtl,
                       suffix: '%',
                       note: _weightNote(l10n),
@@ -208,9 +230,15 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                         // 스위치를 껐는데 「비중 계산에 함께 잡힙니다」라고
                         // 하면 화면이 제 상태와 반대로 말하는 것이 된다.
                         ? (_inWeight ? l10n.cashFormNote : l10n.cashFormNoteOff)
-                        : (_sharesLocked
-                            ? l10n.itemEditNote
-                            : l10n.itemFormNote),
+                        : [
+                            if (_grouped)
+                              _isKo
+                                  ? '묶인 종목의 목표는 리밸런싱 화면에서 묶음을 펼쳐 바꿉니다.'
+                                  : 'For a grouped holding, change the target by opening its group on the Rebalance screen.',
+                            _sharesLocked
+                                ? l10n.itemEditNote
+                                : l10n.itemFormNote,
+                          ].join('\n'),
                     style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
@@ -586,7 +614,12 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               ? DateTime.now().millisecondsSinceEpoch
               : widget.item?.cashUpdatedAt)
           : null,
-      targetWeight: (_isCash && !_inWeight) ? 0 : weight,
+      // 묶인 종목은 목표를 묶음이 정한다 — 그대로 두고, 묶음도 그대로 갖고 간다
+      targetWeight: _grouped
+          ? widget.item!.targetWeight
+          : (_isCash && !_inWeight) ? 0 : weight,
+      groupId: widget.item?.groupId,
+      groupWeight: widget.item?.groupWeight ?? 0,
       shares: shares,
       currentPrice: _isCash ? 1.0 : price,
       avgPrice: avg,

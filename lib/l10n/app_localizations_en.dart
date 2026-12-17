@@ -257,7 +257,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reorderPortfolios => 'Reorder portfolios';
 
   @override
-  String get reorderItems => 'Edit holdings list';
+  String get reorderItems => 'Organize & group';
 
   @override
   String get holdingQty => 'Quantity';

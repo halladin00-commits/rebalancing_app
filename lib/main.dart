@@ -308,6 +308,10 @@ extension AppColors on BuildContext {
   /// 보인다 — 종목이 몇 개인지도, 무엇을 보라는 건지도 알 수 없다.
   /// 경고색·브랜드색을 이기지 않으면서 「점검했고 괜찮다」로 읽히는 톤.
   Color get weightOkFill => const Color(0xFFA9C7BF);
+
+  /// 편차 막대에서 **묶음은 허용 안인데 묶음 안 종목이 벗어난** 구간.
+  /// 넘친 색([warningText])보다 옅어야 「묶음은 괜찮다」가 함께 읽힌다.
+  Color get innerDriftFill => const Color(0xFFD9A066);
   Color get onBrandAccent => const Color(0xFF8FE7B0); // 딥그린 위 강조 숫자
   Color get onBrandSecondary => Colors.white.withValues(alpha: 0.72);
   Color get onBrandWarning => const Color(0xFFF2C36B);
@@ -804,6 +808,11 @@ class PortfolioProvider extends ChangeNotifier {
   /// 앱을 열 때마다 캐시가 열두 번 날아갔고, 결산 탭은 매번 12개월치를 처음부터
   /// 다시 받아 계산했다.
   Future<void> _save({bool settlementAffected = true}) async {
+    // 묶음과 종목 목표를 맞춘다 — 종목을 지워 빈 묶음이 생겼거나, 묶음
+    // 비중을 고쳤으면 종목 목표가 여기서 난다. 묶음 없는 포트는 그냥 지나간다.
+    for (final p in _portfolios) {
+      p.syncGroupTargets();
+    }
     await StorageService.savePortfolios(_portfolios);
     if (settlementAffected) SettlementService.clearCache();
     notifyListeners();
@@ -957,6 +966,16 @@ class PortfolioProvider extends ChangeNotifier {
         await _save();
       }
     }
+  }
+
+  /// 포트를 [edit]으로 고치고 한 번 저장한다 — 묶음 만들기 · 옮기기 · 풀기,
+  /// 목표 비중 화면처럼 **여러 곳을 함께 고쳐야 맞는** 일에 쓴다.
+  /// 저장할 때 묶음과 종목 목표를 맞춘다([Portfolio.syncGroupTargets]).
+  Future<void> editPortfolio(String pfId, void Function(Portfolio pf) edit) async {
+    final pf = getPortfolio(pfId);
+    if (pf == null) return;
+    edit(pf);
+    await _save();
   }
 
   Future<void> deleteItem(String pfId, String itemId) async {

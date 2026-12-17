@@ -19,6 +19,7 @@ import '../widgets/portfolio_actions.dart';
 import 'holdings_import_screen.dart';
 import 'transaction_import_screen.dart';
 import 'item_form_screen.dart';
+import 'organize_items_screen.dart';
 import 'portfolio_rebalance_screen.dart';
 import 'portfolio_settings_screen.dart';
 import 'item_detail_screen.dart';
@@ -29,7 +30,6 @@ import '../widgets/app_logo.dart';
 import '../widgets/brand_stat_tile.dart';
 import '../services/ad_service.dart';
 import '../widgets/bottom_banner_ad.dart';
-import '../widgets/brand_header.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/capture_frame.dart';
 import '../widgets/cash_edit_sheet.dart';
@@ -50,7 +50,6 @@ class PortfolioDetailScreen extends StatefulWidget {
 }
 
 class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
-  bool _editMode = false;
 
   /// 되돌릴 수 있는 마지막 묶음. 없으면 메뉴에 항목이 안 나온다.
   UndoBatch? _undo;
@@ -188,6 +187,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
               .where((i) => i.id != item?.id)
               .fold<double>(0, (s, i) => s + i.targetWeight),
           currency: pf.currency,
+          group: item == null ? null : pf.groupOf(item),
           onSave: (newItem) {
             final p = context.read<PortfolioProvider>();
             if (item != null) {
@@ -343,10 +343,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
             // 화면이 쓰는 카드와 행을 그대로 쓴다 — 여기서 따로 그리면
             // 또 어긋난다. 실제로 전일대비가 빠진 채 나갔다.
             ListCard(
-              rows: [
-                for (final item in pf.items)
-                  _buildHoldingRow(context, pf, item, rb, tappable: false),
-              ],
+              rows: _holdingRows(context, pf, rb, tappable: false),
             ),
           ]),
         ),
@@ -419,8 +416,18 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
               builder: (_) => TargetWeightsScreen(portfolioId: pf.id)),
         );
       }),
-      MenuAction(Icons.swap_vert, l10n.reorderItems,
-          () => setState(() => _editMode = true)),
+      MenuAction(Icons.account_tree_outlined, l10n.reorderItems, () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OrganizeItemsScreen(
+              portfolioId: pf.id,
+              onEdit: (p, item) => _showItemForm(p, item),
+              onDelete: _showDeleteConfirm,
+            ),
+          ),
+        );
+      }),
       MenuAction(Icons.tune, l10n.portfolioSettings, () => _showSettings(pf)),
 
       MenuSection(l10n.menuGroupData),
@@ -476,26 +483,6 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
         builder: (_) => ItemDetailScreen(portfolioId: pf.id, itemId: item.id),
       ),
     );
-  }
-
-  Future<bool> _confirmExitEdit() async {
-    final l10n = context.l10n;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(l10n.editExitTitle),
-        content: Text(l10n.editExitContent),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.cancel)),
-          TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(l10n.exit)),
-        ],
-      ),
-    );
-    return result == true;
   }
 
   void _openGraph(Portfolio pf) {
@@ -699,89 +686,17 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
         final hasPnl = h.hasPnl;
         final hasDayChange = h.hasDayChange;
 
-        return PopScope(
-          canPop: !_editMode,
-          onPopInvokedWithResult: (didPop, _) async {
-            if (!didPop) {
-              final ok = await _confirmExitEdit();
-              if (ok) setState(() => _editMode = false);
-            }
-          },
-          child: Scaffold(
-            backgroundColor: context.scaffoldBg,
-            // **`bottomNavigationBar`에 둔다.** 본문 안에 붙이면 Scaffold가
+        return Scaffold(
+          backgroundColor: context.scaffoldBg,
+          // **`bottomNavigationBar`에 둔다.** 본문 안에 붙이면 Scaffold가
           // 배너의 존재를 몰라서, 새로고침 알림(스낵바)이 광고를 그대로
           // 덮는다. 광고를 가리는 건 구글 정책 위반이고, 가려진 노출은
           // 무효 트래픽으로 잡힐 수 있다.
           bottomNavigationBar: const SafeArea(
               top: false, child: BottomBannerAd(slot: AdSlot.detail)),
-          body: Column(
-              children: [
-                // 편집 모드는 순서를 끌어 옮기는 목록이라 슬리버로 바꾸기
-                // 까다롭고, 오래 머무는 화면도 아니다. 헤더를 그대로 둔다.
-                if (_editMode)
-                  BrandHeader(
-                  title: pf.name,
-                  titleSize: 17,
-                  titleWeight: FontWeight.w700,
-                  childPadding: const EdgeInsets.fromLTRB(0, 2, 0, 16),
-                  leading: IconButton(
-                    tooltip: context.l10n.a11yBack,
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () async {
-                      if (_editMode) {
-                        final ok = await _confirmExitEdit();
-                        if (ok) setState(() => _editMode = false);
-                      } else {
-                        Navigator.pop(context);
-                      }
-                    },
-                  ),
-                  actions: [
-                    if (_editMode)
-                      TextButton.icon(
-                        onPressed: () => setState(() => _editMode = false),
-                        icon: const Icon(Icons.check,
-                            color: Colors.white, size: 18),
-                        label: Text(l10n.done,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600)),
-                      )
-                    else
-                      IconButton(
-                        tooltip: context.l10n.a11yRefresh,
-              icon: _refreshing
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                    color: Colors.white, strokeWidth: 2))
-                            : const Icon(Icons.refresh, color: Colors.white),
-                        onPressed: () => _doRefresh(pf),
-                      ),
-                    if (!_editMode) ...[
-                      CaptureMenu(
-                        busy: _sharingAsset || _savingAsset,
-                        onSave: () => _saveAssetImage(pf, rb),
-                        onShare: () => _shareAssetImage(pf, rb),
-                      ),
-                      AppMenu(entries: _portfolioMenu(pf, rb)),
-                    ],
-                  ],
-                    child: _buildHeaderBody(context, pf, rb, hasPnl,
-                        hasDayChange, totalPnl, totalCost, totalDayChange,
-                        totalPrevValue),
-                  ),
-                Expanded(
-                  child: _editMode
-                      ? _buildAssetView(context, pf, rb)
-                      : _buildScrollBody(context, pf, rb, hasPnl, hasDayChange,
-                          totalPnl, totalCost, totalDayChange, totalPrevValue),
-                ),
-              ],
-            ),
-          ),
+          // 순서 바꾸기 · 묶기는 「종목 정리」 화면이 맡는다(예전 편집 모드).
+          body: _buildScrollBody(context, pf, rb, hasPnl, hasDayChange,
+              totalPnl, totalCost, totalDayChange, totalPrevValue),
         );
       },
     );
@@ -881,8 +796,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 편집 중에는 요약을 접어 목록에 집중시킨다
-        if (!_editMode) ...[
+        ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: Column(
@@ -1055,12 +969,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
                   trailing: _holdingsSummary(context, pf),
                 ),
                 const SizedBox(height: DS.cardGap),
-                ListCard(
-                  rows: [
-                    for (final item in pf.items)
-                      _buildHoldingRow(context, pf, item, rb),
-                  ],
-                ),
+                ListCard(rows: _holdingRows(context, pf, rb)),
                 const SizedBox(height: 10),
                 _buildTargetsPrompt(context, pf),
                 _buildSlimAddCard(context, pf),
@@ -1123,57 +1032,135 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
     );
   }
 
-  Widget _buildAssetView(
-      BuildContext context, Portfolio pf, RebalanceResult? rb) {
-    final l10n = context.l10n;
-    return pf.items.isEmpty
-        ? _buildEmptyState(context, pf)
-        : _editMode
-            ? ReorderableListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
-                itemCount: pf.items.length,
-                onReorder: (o, n) {
-                  if (n > o) n--;
-                  final list = List<PortfolioItem>.from(pf.items);
-                  final item = list.removeAt(o);
-                  list.insert(n, item);
-                  context.read<PortfolioProvider>().reorderItems(pf.id, list);
-                },
-                itemBuilder: (ctx, idx) => _buildEditCard(
-                    context, pf, pf.items[idx],
-                    key: ValueKey(pf.items[idx].id)),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-                children: [
-                  SectionTitle(
-                    title: l10n.holdingsSection,
-                    trailing: _holdingsSummary(context, pf),
-                  ),
-                  const SizedBox(height: DS.cardGap),
-                  ListCard(
-                    rows: [
-                      for (final item in pf.items)
-                        _buildHoldingRow(context, pf, item, rb),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  _buildSlimAddCard(context, pf),
-                ],
-              );
-  }
-
   /// `3종목 · 예수금 포함` — 섹션 제목 우측 부가.
   ///
   /// 비중에서 뺀 예수금을 「포함」이라고 하면 안 된다. 예수금 항목이 목록에
   /// 있다는 뜻으로 쓰던 말인데, 비중 포함이 설정이 된 뒤로는 정반대로 읽힌다.
   String _holdingsSummary(BuildContext context, Portfolio pf) {
     final l10n = context.l10n;
+    final isKo = Localizations.localeOf(context).languageCode == 'ko';
     final stocks = pf.items.where((i) => !i.isCash).length;
-    final count = l10n.itemCountLabel(stocks);
+    final groups = pf.tree.where((n) => n.isGroup).length;
+    final count = [
+      if (groups > 0) isKo ? '$groups묶음' : '$groups groups',
+      l10n.itemCountLabel(stocks),
+    ].join(' · ');
     final cash = pf.items.where((i) => i.isCash).firstOrNull;
     if (cash == null) return count;
     return '$count · ${cash.inWeight ? l10n.cashIncluded : l10n.cashExcluded}';
+  }
+
+  /// 펼친 묶음 (자산 목록). 처음엔 모두 접혀 있다 — 묶은 까닭이 한눈에
+  /// 보려는 것이라서다.
+  final Set<String> _openGroups = {};
+
+  /// 구성 종목 줄들 — **화면과 그림이 같이 쓴다**([Portfolio.tree] 순서).
+  ///
+  /// 묶음이 있으면 묶음 줄(합계 평가금액 · 비중 · 손익)을 두고, 누르면 그
+  /// 아래에 든 종목이 펼쳐진다. 묶음이 없으면 예전처럼 종목 줄만이다.
+  List<Widget> _holdingRows(BuildContext context, Portfolio pf,
+      RebalanceResult? rb,
+      {bool tappable = true}) {
+    if (!pf.hasGroups) {
+      return [
+        for (final item in pf.items)
+          _buildHoldingRow(context, pf, item, rb, tappable: tappable),
+      ];
+    }
+    final weights = {
+      for (final c in Rebalancer.checks(pf)) c.key: c.currentWeight,
+    };
+    return [
+      for (final n in pf.tree)
+        if (n.group case final g?) ...[
+          _buildGroupRow(context, pf, g, n.members, weights['group:${g.id}'],
+              open: _openGroups.contains(g.id), tappable: tappable),
+          if (_openGroups.contains(g.id))
+            for (final item in n.members)
+              // 묶음 안 종목은 들여 써서 어디에 든 것인지 보이게 한다
+              Padding(
+                padding: const EdgeInsets.only(left: 22),
+                child: _buildHoldingRow(context, pf, item, rb,
+                    tappable: tappable),
+              ),
+        ] else
+          _buildHoldingRow(context, pf, n.item!, rb, tappable: tappable),
+    ];
+  }
+
+  /// 묶음 한 줄 — 합계 평가금액, 포트 대비 비중, 전일대비 · 누적 수익률.
+  Widget _buildGroupRow(BuildContext context, Portfolio pf, ItemGroup g,
+      List<PortfolioItem> members, double? weight,
+      {required bool open, required bool tappable}) {
+    final isKo = Localizations.localeOf(context).languageCode == 'ko';
+    final pnlColors = context.watch<PnlColorNotifier>();
+    double value = 0, cost = 0, pnl = 0, prev = 0, day = 0;
+    for (final item in members) {
+      double fx = 1.0;
+      if (item.market == 'US' && pf.currency == 'KRW') {
+        fx = pf.exchangeRate;
+      } else if (item.market == 'KR' && pf.currency == 'USD') {
+        fx = 1.0 / pf.exchangeRate;
+      }
+      value += item.shares * item.currentPrice * fx;
+      if (item.avgPrice > 0 && item.currentPrice > 0) {
+        cost += item.avgPrice * item.shares * fx;
+        pnl += (item.currentPrice - item.avgPrice) * item.shares * fx;
+      }
+      if (item.previousClose > 0 && item.currentPrice > 0) {
+        prev += item.previousClose * item.shares * fx;
+        day += (item.currentPrice - item.previousClose) * item.shares * fx;
+      }
+    }
+    String? dayText;
+    if (prev > 0) {
+      final pct = day / prev * 100;
+      dayText = '${pct >= 0 ? '▲' : '▼'}${pct.abs().toStringAsFixed(2)}%';
+    }
+    String? returnText;
+    Color? returnColor;
+    if (cost > 0) {
+      final pct = pnl / cost * 100;
+      returnText = '${pct >= 0 ? '+' : '−'}${pct.abs().toStringAsFixed(2)}%';
+      returnColor = pct >= 0 ? pnlColors.positiveColor : pnlColors.negativeColor;
+    }
+    return Semantics(
+      expanded: tappable ? open : null,
+      child: ListRow(
+        leading: AnimatedRotation(
+          turns: open ? 0.25 : 0,
+          duration: const Duration(milliseconds: 150),
+          child: Icon(Icons.chevron_right, size: 18, color: context.textStrong),
+        ),
+        title: g.name,
+        titleSize: 14.5,
+        subtitle: Text(
+          [
+            isKo ? '${members.length}종목' : '${members.length} holdings',
+            if (weight != null)
+              isKo
+                  ? '비중 ${weight.toStringAsFixed(2)}%'
+                  : '${weight.toStringAsFixed(2)}% of total',
+          ].join(' · '),
+          style: TextStyle(
+              fontSize: DS.body,
+              fontWeight: FontWeight.w600,
+              color: context.textSecondary),
+        ),
+        amount: fmtMoney(value, pf.currency),
+        dayText: dayText,
+        returnText: returnText,
+        returnColor: returnColor,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        // 오른쪽 화살표는 「다른 화면으로 간다」는 뜻이다 — 여기는 펼친다
+        trailing: const SizedBox.shrink(),
+        onTap: tappable
+            ? () => setState(() {
+                  if (!_openGroups.remove(g.id)) _openGroups.add(g.id);
+                })
+            : null,
+      ),
+    );
   }
 
   /// 구성 종목 한 행 (시안 v12b).
@@ -1241,62 +1228,6 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
       returnColor: returnColor,
       padding: const EdgeInsets.symmetric(vertical: 12),
       onTap: tappable ? () => _showItemSheet(pf, item, rb) : null,
-    );
-  }
-
-  Widget _buildEditCard(BuildContext context, Portfolio pf, PortfolioItem item,
-      {Key? key}) {
-    return Container(
-      key: key,
-      margin: const EdgeInsets.only(bottom: 9),
-      decoration: BoxDecoration(
-        color: context.cardBg,
-        borderRadius: BorderRadius.circular(DS.listCardRadius),
-        border: Border.all(color: context.cardBorder),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-        child: Row(children: [
-          Icon(Icons.drag_indicator, size: 20, color: context.textTertiary),
-          const SizedBox(width: 8),
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Row(children: [
-                  _marketBadge(context, item),
-                  const SizedBox(width: 6),
-                  Expanded(
-                      child: Text(item.displayName(context),
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: context.textPrimary),
-                          overflow: TextOverflow.ellipsis)),
-                ]),
-                const SizedBox(height: 2),
-                Text(
-                    item.isCash
-                        ? fmtMoney(item.shares, pf.currency)
-                        : '${fmtPrice(item.currentPrice, item.market)} × ${formatShares(item.shares)}',
-                    style:
-                        TextStyle(fontSize: 12, color: context.textSecondary)),
-              ])),
-          // 포트폴리오 목록 편집과 **같은 모양**이다. 같은 일을 하는 화면이
-          // 다르게 생기면 매번 다시 익혀야 한다. 삭제를 팝업 안에 두는 것도
-          // 이유가 있다 — 한 탭 거리에 있으면 잘못 누른다.
-          AppMenu(
-            onBrand: false,
-            iconSize: 20,
-            entries: [
-              MenuAction(Icons.edit_outlined, context.l10n.edit,
-                  () => _showItemForm(pf, item)),
-              MenuAction(Icons.delete_outline, context.l10n.delete,
-                  () => _showDeleteConfirm(pf, item), danger: true),
-            ],
-          ),
-        ]),
-      ),
     );
   }
 
@@ -1386,26 +1317,6 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
           if (mounted) _syncUndoForCurrent();
         }),
       ),
-    );
-  }
-
-  Widget _marketBadge(BuildContext context, PortfolioItem item) {
-    if (item.isCash)
-      return _badge(context, context.l10n.cash, const Color(0xFF65A30D));
-    if (item.market == 'US')
-      return _badge(context, 'US', const Color(0xFF7C3AED));
-    return _badge(context, 'KR', const Color(0xFF0369A1));
-  }
-
-  Widget _badge(BuildContext context, String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(4)),
-      child: Text(text,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w700, color: color)),
     );
   }
 }

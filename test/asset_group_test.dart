@@ -1,0 +1,221 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rebalancing_app/models/portfolio.dart';
+import 'package:rebalancing_app/services/drift_alert.dart';
+import 'package:rebalancing_app/utils/rebalancer.dart';
+
+import 'fixtures/pension.dart';
+
+/// 자산군 묶기 (2026-12-17 사용자 결정 — 시안대로).
+///
+/// - 종목 목표 = 묶음 목표 × 묶음 안 비중 ÷ 100. **종목 목표는 계속 저장한다** —
+///   옛 판이 새 백업을 읽어도 평범한 포트로 돈다.
+/// - 묶기 · 옮기기 · 풀기는 종목의 실제 목표를 바꾸지 않는다.
+/// - 「조정 필요」는 묶음(포트 허용 편차) + 묶음 안 종목(묶음 허용 편차).
+void main() {
+  const pension = pensionFixture;
+
+  PortfolioItem item(Portfolio pf, String id) =>
+      pf.items.firstWhere((i) => i.id == id);
+
+  Map<String, double> targets(Portfolio pf) =>
+      {for (final i in pf.items) i.id: i.targetWeight};
+
+  group('모델', () {
+    test('묶으면 종목 목표는 그대로, 묶음 목표는 합, 묶음 안 비중은 몫', () {
+      final before = targets(pension(grouped: false));
+      final pf = pension();
+      expect(targets(pf), before);
+      final bonds = pf.groups.firstWhere((g) => g.name == '채권');
+      expect(bonds.targetWeight, closeTo(40, 1e-9));
+      expect(bonds.threshold, ItemGroup.defaultThreshold);
+      expect(item(pf, 'ust').groupWeight, closeTo(40, 1e-9));
+      expect(item(pf, 'corp').groupWeight, closeTo(20, 1e-9));
+    });
+
+    test('묶음이 없으면 저장 내용이 예전과 같다 (새 키 없음)', () {
+      final json = pension(grouped: false).toJson();
+      expect(json.containsKey('groups'), isFalse);
+      for (final i in json['items'] as List) {
+        expect((i as Map).containsKey('groupId'), isFalse);
+        expect(i.containsKey('groupWeight'), isFalse);
+      }
+    });
+
+    test('JSON 왕복 — 묶음 · 묶음 안 비중 · 허용 편차가 남는다', () {
+      final pf = pension();
+      pf.groups.first.threshold = 7;
+      final back = Portfolio.fromJson(
+          jsonDecode(jsonEncode(pf.toJson())) as Map<String, dynamic>);
+      expect(back.groups.map((g) => g.name), ['주식', '채권']);
+      expect(back.groups.first.threshold, 7);
+      expect(item(back, 'ust').groupId, item(pf, 'ust').groupId);
+      expect(targets(back), targets(pf));
+    });
+
+    test('옛 판이 새 백업을 읽어도 종목 목표 합이 100이다', () {
+      // 옛 판은 모르는 키를 버린다 — 묶음 키를 지운 것과 같다
+      final json = jsonDecode(jsonEncode(pension().toJson()))
+          as Map<String, dynamic>;
+      json.remove('groups');
+      for (final i in json['items'] as List) {
+        (i as Map).remove('groupId');
+        i.remove('groupWeight');
+      }
+      final old = Portfolio.fromJson(json);
+      expect(old.hasGroups, isFalse);
+      expect(old.weightSum, closeTo(100, 1e-9));
+      expect(item(old, 'ust').targetWeight, closeTo(16, 1e-9));
+    });
+
+    test('묶음 목표를 고치면 종목 목표가 따라간다', () {
+      final pf = pension();
+      pf.groups.firstWhere((g) => g.name == '채권').targetWeight = 30;
+      pf.groups.firstWhere((g) => g.name == '주식').targetWeight = 60;
+      pf.syncGroupTargets();
+      expect(item(pf, 'ust').targetWeight, closeTo(12, 1e-9));
+      expect(item(pf, 'spx').targetWeight, closeTo(36, 1e-9));
+      expect(pf.weightSum, closeTo(100, 1e-9));
+    });
+
+    test('옮기기 · 빼기 · 풀기도 종목 목표를 안 바꾼다', () {
+      final pf = pension();
+      final before = targets(pf);
+      final stocks = pf.groups.firstWhere((g) => g.name == '주식');
+      pf.moveToGroup(['ust'], stocks.id);
+      expect(targets(pf), before);
+      expect(stocks.targetWeight, closeTo(66, 1e-9));
+      expect(pf.groups.firstWhere((g) => g.name == '채권').targetWeight,
+          closeTo(24, 1e-9));
+
+      pf.ungroupItems(['spx']);
+      expect(item(pf, 'spx').groupId, isNull);
+      expect(targets(pf), before);
+
+      pf.dissolveGroup(stocks.id);
+      expect(targets(pf), before);
+      expect(pf.groups.map((g) => g.name), ['채권']);
+    });
+
+    test('종목을 모두 뺀 묶음은 지운다', () {
+      final pf = pension();
+      final bonds = pf.groups.firstWhere((g) => g.name == '채권');
+      pf.ungroupItems(['ust', 'ktb', 'corp']);
+      expect(pf.groupById(bonds.id), isNull);
+    });
+
+    test('묶음 종목을 지우면 남은 종목 목표는 그대로, 지운 몫은 합에서 빠진다', () {
+      final pf = pension();
+      pf.items.removeWhere((i) => i.id == 'corp');
+      pf.syncGroupTargets();
+      final bonds = pf.groups.firstWhere((g) => g.name == '채권');
+      expect(bonds.targetWeight, closeTo(32, 1e-9));
+      expect(item(pf, 'ust').targetWeight, closeTo(16, 1e-9));
+      expect(item(pf, 'ust').groupWeight, closeTo(50, 1e-9));
+      expect(pf.weightSum, closeTo(92, 1e-9));
+    });
+
+    test('예수금은 묶지 않는다', () {
+      final pf = pension(grouped: false);
+      pf.items.add(PortfolioItem(
+          id: 'cash', name: '예수금', ticker: '', market: 'CASH',
+          isCash: true, targetWeight: 0, shares: 1000, currentPrice: 1));
+      final g = pf.createGroup('채권', ['ust', 'cash']);
+      expect(item(pf, 'cash').groupId, isNull);
+      expect(pf.membersOf(g.id).map((i) => i.id), ['ust']);
+    });
+
+    test('화면 순서 — 묶음 먼저, 그다음 묶지 않은 종목', () {
+      final pf = pension();
+      final order = [
+        for (final n in pf.tree) n.isGroup ? n.group!.name : n.item!.id
+      ];
+      expect(order, ['주식', '채권', 'gold']);
+    });
+  });
+
+  group('판정', () {
+    test('묶음이 없으면 종목 단위 판정 그대로 (시안: 최대 −3.91 → 비중 유지)', () {
+      final pf = pension(grouped: false);
+      final checks = Rebalancer.checks(pf);
+      expect(checks.every((c) => c.scope == DriftScope.item), isTrue);
+      final old = Rebalancer.allDrifts(pf);
+      expect(checks.map((c) => c.key), old.map((d) => d.item.id));
+      expect(checks.first.key, 'ktb');
+      expect(checks.first.drift, closeTo(-3.91, 0.01));
+      expect(Rebalancer.needsAdjusting(pf), isEmpty);
+    });
+
+    test('묶으면 채권 안 미국채가 +11.9%p로 조정 필요', () {
+      final pf = pension();
+      final over = Rebalancer.needsAdjusting(pf);
+      expect(over.map((c) => c.key), ['ust']);
+      final top = over.first;
+      expect(top.scope, DriftScope.inner);
+      expect(top.group!.name, '채권');
+      expect(top.currentWeight, closeTo(51.92, 0.01));
+      expect(top.drift, closeTo(11.92, 0.01));
+      expect(top.tolerance, 10);
+
+      final byKey = {for (final c in Rebalancer.checks(pf)) c.key: c};
+      final stocks = pf.groups.firstWhere((g) => g.name == '주식');
+      expect(byKey['group:${stocks.id}']!.drift, closeTo(2.46, 0.01));
+      expect(byKey['ktb']!.drift, closeTo(-8.04, 0.01)); // 허용 10 안
+      expect(byKey['gold']!.drift, closeTo(-0.30, 0.01));
+    });
+
+    test('허용 폭 대비로 줄 세운다 — 묶음 안이 먼저 온다', () {
+      final pf = pension();
+      final checks = Rebalancer.checks(pf);
+      expect(checks.first.key, 'ust');
+      for (var i = 1; i < checks.length; i++) {
+        expect(checks[i - 1].severity >= checks[i].severity, isTrue);
+      }
+    });
+
+    test('묶음 허용 편차를 넓히면 조정 필요가 풀린다', () {
+      final pf = pension();
+      pf.groups.firstWhere((g) => g.name == '채권').threshold = 12;
+      expect(Rebalancer.needsAdjusting(pf), isEmpty);
+    });
+
+    test('묶음 허용 편차 0이면 조금만 벗어나도 걸린다', () {
+      final pf = pension();
+      pf.groups.firstWhere((g) => g.name == '주식').threshold = 0;
+      final keys = Rebalancer.needsAdjusting(pf).map((c) => c.key);
+      expect(keys, containsAll(['spx', 'k200', 'ust']));
+    });
+
+    test('조정 계산의 방아쇠도 묶음 판정을 쓴다', () {
+      // 묶음이 없으면 허용 안 → 거래 없음
+      expect(Rebalancer.calculate(pension(grouped: false))!.hasChanges, isFalse);
+      // 묶으면 채권 안이 벗어났으므로 전 종목을 목표로 맞춘다
+      final r = Rebalancer.calculate(pension())!;
+      expect(r.hasChanges, isTrue);
+      final ust = r.results.firstWhere((x) => x.id == 'ust');
+      expect(ust.delta, lessThan(0)); // 미국채를 판다
+      final ktb = r.results.firstWhere((x) => x.id == 'ktb');
+      expect(ktb.delta, greaterThan(0)); // 국채를 산다
+    });
+
+    test('「조정 후」 비중을 넣어 같은 판정을 쓴다', () {
+      final pf = pension();
+      final w = {for (final i in pf.items) i.id: i.targetWeight};
+      final after = Rebalancer.checks(pf, weights: w);
+      expect(after.every((c) => c.drift.abs() < 1e-9), isTrue);
+    });
+  });
+
+  group('알림', () {
+    test('묶음 안 종목 키로 기억하고, 문구는 「채권 안」', () {
+      final pf = pension();
+      final r = DriftAlert.evaluate(pf, DriftMemo.empty,
+          DateTime(2026, 12, 17, 16));
+      expect(r.fresh.map((c) => c.key), ['ust']);
+      expect(r.memo.items, {'ust'});
+      final body = DriftAlert.body(pf, r.fresh, isKo: true);
+      expect(body, contains('채권 안 TIGER 미국채10년선물'));
+    });
+  });
+}

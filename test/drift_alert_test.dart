@@ -32,7 +32,7 @@ void main() {
 
   test('처음 벗어나면 알린다', () {
     final r = DriftAlert.evaluate(pf(57), DriftMemo.empty, d1);
-    expect(r.fresh.map((d) => d.item.id), unorderedEquals(['A', 'B']));
+    expect(r.fresh.map((d) => d.key), unorderedEquals(['A', 'B']));
     expect(r.memo.items, {'A', 'B'});
     expect(r.memo.at, d1.millisecondsSinceEpoch);
   });
@@ -57,7 +57,7 @@ void main() {
     m = DriftAlert.evaluate(pf(52), m, d2).memo; // 2%p — 잊는다
     expect(m.items, isEmpty);
     final again = DriftAlert.evaluate(pf(56), m, d3);
-    expect(again.fresh.map((d) => d.item.id), unorderedEquals(['A', 'B']));
+    expect(again.fresh.map((d) => d.key), unorderedEquals(['A', 'B']));
   });
 
   test('리밸런싱을 기록하면 기억을 비운다', () {
@@ -80,7 +80,7 @@ void main() {
     // 9시: C만 벗어남(+6)
     final morning = DriftAlert.evaluate(
         four(23, 23, 31, 23), DriftMemo.empty, DateTime(2026, 12, 9, 9));
-    expect(morning.fresh.map((d) => d.item.id), ['C']);
+    expect(morning.fresh.map((d) => d.key), ['C']);
 
     // 같은 날 16시: A도 벗어났다(−5.5) — 오늘은 이미 알렸으니 미룬다
     final afternoon = DriftAlert.evaluate(four(19.5, 23.25, 34, 23.25),
@@ -91,7 +91,7 @@ void main() {
     // 다음 날: A를 알린다
     final tomorrow = DriftAlert.evaluate(four(19.5, 23.25, 34, 23.25),
         afternoon.memo, DateTime(2026, 12, 10, 9));
-    expect(tomorrow.fresh.map((d) => d.item.id), ['A']);
+    expect(tomorrow.fresh.map((d) => d.key), ['A']);
   });
 
   test('허용 편차 0인 포트는 보지 않는다', () {

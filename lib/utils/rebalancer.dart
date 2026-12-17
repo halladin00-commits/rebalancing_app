@@ -19,17 +19,139 @@ class ItemDrift {
 /// 종목을 넣거나, 목표를 정하거나, 시세를 다시 받거나.
 enum DriftBlocker { noItems, noTargets, noPrices }
 
+/// 「조정 필요」를 가르는 줄의 종류.
+enum DriftScope {
+  /// 묶지 않은 종목 — 포트 대비 비중, 포트의 허용 편차.
+  item,
+
+  /// 묶음 — 묶음 종목 합의 포트 대비 비중, 포트의 허용 편차.
+  group,
+
+  /// 묶음 안 종목 — **묶음 안** 비중, 그 묶음의 허용 편차.
+  inner,
+}
+
+/// 「조정 필요」를 가르는 한 줄 (2026-12-17 사용자 결정 — 묶음 안 허용 편차).
+///
+/// 묶음이 없는 포트에서는 종목마다 한 줄([DriftScope.item])이라 예전
+/// `ItemDrift` 판정과 똑같다.
+class DriftCheck {
+  final DriftScope scope;
+
+  /// [DriftScope.item] · [DriftScope.inner]의 종목. 묶음 줄이면 null.
+  final PortfolioItem? item;
+
+  /// [DriftScope.group] · [DriftScope.inner]의 묶음. 묶지 않은 종목이면 null.
+  final ItemGroup? group;
+
+  /// 지금 비중 (%). [DriftScope.inner]면 묶음 안 비중.
+  final double currentWeight;
+
+  /// 목표 비중 (%). [DriftScope.inner]면 묶음 안 목표.
+  final double targetWeight;
+
+  /// 이 줄의 허용 편차 (%p).
+  final double tolerance;
+
+  const DriftCheck({
+    required this.scope,
+    this.item,
+    this.group,
+    required this.currentWeight,
+    required this.targetWeight,
+    required this.tolerance,
+  });
+
+  /// 현재 − 목표 (%p). 양수면 많이 가졌다.
+  double get drift => currentWeight - targetWeight;
+
+  /// 알림 기억 등에 쓰는 열쇠 — 종목 id, 묶음이면 `group:<id>`.
+  String get key => scope == DriftScope.group ? 'group:${group!.id}' : item!.id;
+
+  /// 허용 편차를 넘었나 — 예전과 같은 식(`|편차| ≥ 허용`, 편차 0은 아님).
+  bool get exceeds => drift.abs() >= tolerance && drift.abs() > 0;
+
+  /// 허용 폭 대비 크기. 「최대 편차」는 이것이 가장 큰 줄이다 —
+  /// 묶음 +2.5%p(허용 5)보다 채권 안 +11.9%p(허용 10)가 더 벗어났다.
+  double get severity => tolerance > 0
+      ? drift.abs() / tolerance
+      : (drift.abs() > 0 ? double.infinity : 0);
+
+  /// 화면 · 알림에 쓰는 이름. 예수금은 [isKo]에 맞춰 부른다.
+  String name(bool isKo) {
+    if (scope == DriftScope.group) return group!.name;
+    final i = item!;
+    return i.isCash ? (isKo ? '예수금' : 'Cash') : i.name;
+  }
+}
+
 class Rebalancer {
-  /// 허용 편차(`Portfolio.rebalancingThreshold`)를 넘어선 종목을 편차 큰 순으로 반환한다.
+  /// 허용 편차를 넘어선 줄을 **허용 폭 대비** 큰 순으로 반환한다([checks]).
   ///
   /// 추가 투자금은 아직 집행 전 현금이므로 분모에서 제외한다 —
   /// 포함하면 모든 종목의 현재 비중이 희석돼 없는 편차가 생긴다.
   ///
   /// 임계값이 0이면 편차가 있는 종목이 모두 걸린다.
-  static List<ItemDrift> driftExceeding(Portfolio portfolio) {
-    final all = allDrifts(portfolio);
-    final threshold = portfolio.rebalancingThreshold;
-    return all.where((d) => d.drift.abs() >= threshold && d.drift.abs() > 0).toList();
+  static List<DriftCheck> driftExceeding(Portfolio portfolio) =>
+      checks(portfolio).where((c) => c.exceeds).toList();
+
+  /// 「조정 필요」를 가르는 줄 전부 — 묶음, 묶지 않은 종목, 묶음 안 종목.
+  /// 허용 폭 대비 큰 순(같으면 편차 큰 순).
+  ///
+  /// [weights]는 종목 id → 포트 대비 비중(%). 주지 않으면 지금 비중
+  /// ([allDrifts])이다 — 조정 제안은 「조정 후」 비중을 넣어 같은 판정을 쓴다.
+  /// 시세가 없어 비중을 못 내면 빈 목록.
+  static List<DriftCheck> checks(Portfolio pf, {Map<String, double>? weights}) {
+    final w = weights ??
+        {for (final d in allDrifts(pf)) d.item.id: d.currentWeight};
+    if (w.isEmpty) return const [];
+    final threshold = pf.rebalancingThreshold;
+    final out = <DriftCheck>[];
+
+    for (final g in pf.groups) {
+      final members = [
+        for (final i in pf.membersOf(g.id))
+          if (w.containsKey(i.id)) i,
+      ];
+      if (members.isEmpty) continue;
+      final groupNow = members.fold(0.0, (s, i) => s + w[i.id]!);
+      out.add(DriftCheck(
+        scope: DriftScope.group,
+        group: g,
+        currentWeight: groupNow,
+        targetWeight: g.targetWeight,
+        tolerance: threshold,
+      ));
+      // 묶음에 든 것이 없으면 묶음 안 비중은 뜻이 없다 — 묶음 줄이 알린다.
+      if (groupNow <= 0) continue;
+      for (final i in members) {
+        out.add(DriftCheck(
+          scope: DriftScope.inner,
+          item: i,
+          group: g,
+          currentWeight: w[i.id]! / groupNow * 100,
+          targetWeight: i.groupWeight,
+          tolerance: g.threshold,
+        ));
+      }
+    }
+
+    for (final i in pf.weighedItems) {
+      if (pf.groupOf(i) != null || !w.containsKey(i.id)) continue;
+      out.add(DriftCheck(
+        scope: DriftScope.item,
+        item: i,
+        currentWeight: w[i.id]!,
+        targetWeight: i.targetWeight,
+        tolerance: threshold,
+      ));
+    }
+
+    out.sort((a, b) {
+      final s = b.severity.compareTo(a.severity);
+      return s != 0 ? s : b.drift.abs().compareTo(a.drift.abs());
+    });
+    return out;
   }
 
   /// 사용자에게 **"조정 필요"라고 말해도 되는가.**
@@ -40,7 +162,7 @@ class Rebalancer {
   ///
   /// 편차 계산(`driftExceeding`)은 그대로 둔다 — 그건 조정 계산에도 쓰이므로
   /// 건드리면 숫자가 바뀐다. 여기서는 **뭐라고 말할지만** 가른다.
-  static List<ItemDrift> needsAdjusting(Portfolio portfolio) =>
+  static List<DriftCheck> needsAdjusting(Portfolio portfolio) =>
       portfolio.weighedItems.length < 2 ? const [] : driftExceeding(portfolio);
 
   /// 편차를 **낼 수 있는가.** 시세가 하나라도 없으면 못 낸다.

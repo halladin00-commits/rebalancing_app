@@ -703,26 +703,12 @@ class NotificationService {
     return 100000 + h % 900000;
   }
 
-  /// 허용 편차 알림을 띄운다. [fresh]는 새로 벗어난 종목, 편차 큰 순.
-  static Future<void> showDrift(Portfolio pf, List<ItemDrift> fresh,
+  /// 허용 편차 알림을 띄운다. [fresh]는 새로 벗어난 줄, 허용 폭 대비 큰 순.
+  static Future<void> showDrift(Portfolio pf, List<DriftCheck> fresh,
       {required bool isKo}) async {
     if (fresh.isEmpty) return;
     await ensureReady();
-    final top = fresh.first;
-    final name = top.item.isCash ? (isKo ? '예수금' : 'Cash') : top.item.name;
-    final String body;
-    if (fresh.length == 1) {
-      final target = DriftAlert.weightText(top.item.targetWeight);
-      final now = DriftAlert.weightText(top.currentWeight);
-      body = isKo
-          ? '${pf.name} · $name 목표 $target → 지금 $now'
-          : '${pf.name} · $name target $target → now $now';
-    } else {
-      final more = fresh.length - 1;
-      body = isKo
-          ? '${pf.name} · $name 외 $more종목'
-          : '${pf.name} · $name and $more more';
-    }
+    final body = DriftAlert.body(pf, fresh, isKo: isKo);
     await _plugin.show(
       driftNotifId(pf.id),
       isKo ? '허용 범위를 벗어났어요' : 'Out of tolerance',

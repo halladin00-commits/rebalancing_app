@@ -723,20 +723,37 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
     final isKo = Localizations.localeOf(context).languageCode == 'ko';
     final l10n = context.l10n;
 
-    // 허용 편차를 넘어선 포트 중 편차가 가장 큰 것
+    // 허용 편차를 넘어선 포트 중 **허용 폭 대비** 가장 벗어난 것
+    // (리밸런싱 화면 머리글의 「최대 편차」와 같은 기준)
     Portfolio? worst;
     int worstCount = 0;
-    double worstDrift = 0;
+    DriftCheck? worstCheck;
+    bool worstHasGroupLine = false;
     for (final pf in portfolios) {
       final over = Rebalancer.needsAdjusting(pf);
       if (over.isEmpty) continue;
-      final d = over.first.drift;
-      if (worst == null || d.abs() > worstDrift.abs()) {
+      final c = over.first;
+      if (worstCheck == null || c.severity > worstCheck.severity) {
         worst = pf;
         worstCount = over.length;
-        worstDrift = d;
+        worstCheck = c;
+        worstHasGroupLine = over.any((o) => o.scope == DriftScope.group);
       }
     }
+    // 묶음 줄이 섞이면 「종목」으로 셀 수 없다
+    final countText = isKo
+        ? '$worstCount${worstHasGroupLine ? '개' : '종목'}'
+        : '$worstCount ${worstHasGroupLine ? 'items' : 'holdings'}';
+    final inner = worstCheck?.scope == DriftScope.inner;
+    final maxText = worstCheck == null
+        ? ''
+        : inner
+            ? (isKo
+                ? '${worstCheck.group!.name} 안 ${fmtPp(worstCheck.drift, true, digits: 1)}'
+                : 'in ${worstCheck.group!.name} ${fmtPp(worstCheck.drift, false, digits: 1)}')
+            : (isKo
+                ? '최대 ${fmtPp(worstCheck.drift, true)}'
+                : 'max ${fmtPp(worstCheck.drift, false)}');
 
     // 시세가 없어 편차를 못 낸 포트 — "괜찮다"와 섞이면 안 된다
     final unknownCount =
@@ -765,9 +782,7 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
                     icon: Icons.error_outline,
                     label: isKo ? '조정 필요' : 'Needs adjusting',
                     title: worst.name,
-                    sub: isKo
-                        ? '$worstCount종목 · 최대 ${fmtPp(worstDrift, true)}'
-                        : '$worstCount holdings · max ${fmtPp(worstDrift, false)}',
+                    sub: '$countText · $maxText',
                     titleFg: context.onWarningTitle,
                     bodyFg: context.onWarningBody,
                     onTap: () => widget.onNavigateToTab?.call(1),

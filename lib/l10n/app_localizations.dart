@@ -533,7 +533,7 @@ abstract class AppLocalizations {
   /// No description provided for @reorderItems.
   ///
   /// In ko, this message translates to:
-  /// **'종목 목록 편집'**
+  /// **'종목 정리 · 묶기'**
   String get reorderItems;
 
   /// No description provided for @holdingQty.

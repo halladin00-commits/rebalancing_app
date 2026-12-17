@@ -335,8 +335,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     // 리밸런싱 앱인데 종목 화면에 **목표 대비 어떤지**가 없었다.
     // 「이거 얼마나 사고팔아야 하지」를 알려면 뒤로 나가 리밸런싱 탭으로
     // 다시 들어가야 했다. 그 답을 여기 둔다.
-    final drift = Rebalancer.allDrifts(pf)
-        .where((d) => d.item.id == item.id)
+    // 묶인 종목은 **묶음 안** 비중이다 — 「조정 필요」를 그것으로 가르기 때문이다.
+    final drift = Rebalancer.checks(pf)
+        .where((c) => c.key == item.id)
         .firstOrNull;
 
     return ListCard(rows: [
@@ -346,17 +347,19 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       _kv(context, l10n.avgCost, fmtPrice(item.avgPrice, item.market),
           note: fromTx ? l10n.basedOnTransactions : l10n.enteredDirectly),
       _kv(context, l10n.currentPrice, fmtPrice(item.currentPrice, item.market)),
-      if (drift != null && item.targetWeight > 0)
-        _weightRow(context, drift, pf.rebalancingThreshold),
+      if (drift != null && drift.targetWeight > 0)
+        _weightRow(context, drift),
       if (!forCapture) _calcLink(context, pf, item),
     ]);
   }
 
-  /// `현재 58.53% → 목표 10.00%` 와 편차.
-  Widget _weightRow(BuildContext context, ItemDrift d, double threshold) {
+  /// `현재 58.53% → 목표 10.00%` 와 편차. 묶인 종목은 `채권 안 비중 51.9% → 40.0%`.
+  Widget _weightRow(BuildContext context, DriftCheck d) {
     final isKo = Localizations.localeOf(context).languageCode == 'ko';
-    final over = threshold > 0 && d.drift.abs() >= threshold;
-    final pp = fmtPp(d.drift, isKo);
+    final inner = d.scope == DriftScope.inner;
+    final digits = inner ? 1 : 2;
+    final over = d.tolerance > 0 && d.exceeds;
+    final pp = fmtPp(d.drift, isKo, digits: digits);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
@@ -365,14 +368,21 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         textBaseline: TextBaseline.alphabetic,
         children: [
           Expanded(
-            child: Text(isKo ? '비중' : 'Weight',
+            child: Text(
+                inner
+                    ? (isKo
+                        ? '${d.group!.name} 안 비중'
+                        : 'Within ${d.group!.name}')
+                    : (isKo ? '비중' : 'Weight'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: DS.rowName,
                     fontWeight: FontWeight.w600,
                     color: context.textSecondary)),
           ),
           const SizedBox(width: 8),
-          Text('${d.currentWeight.toStringAsFixed(2)}%',
+          Text('${d.currentWeight.toStringAsFixed(digits)}%',
               style: TextStyle(
                   fontSize: DS.rowName,
                   fontWeight: FontWeight.w700,
@@ -380,7 +390,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           const SizedBox(width: 5),
           Icon(Icons.arrow_forward, size: 12, color: context.textTertiary),
           const SizedBox(width: 5),
-          Text('${d.item.targetWeight.toStringAsFixed(2)}%',
+          Text('${d.targetWeight.toStringAsFixed(digits)}%',
               style: TextStyle(
                   fontSize: DS.rowName,
                   fontWeight: FontWeight.w600,
@@ -584,6 +594,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                   .where((i) => i.id != item.id)
                   .fold<double>(0, (s, i) => s + i.targetWeight),
               currency: pf.currency,
+              group: pf.groupOf(item),
               onSave: (updated) =>
                   context.read<PortfolioProvider>().updateItem(pf.id, updated),
             ),

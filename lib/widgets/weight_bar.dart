@@ -1,6 +1,35 @@
 import 'package:flutter/material.dart';
 
 import '../main.dart';
+import '../models/portfolio.dart';
+import '../utils/rebalancer.dart';
+
+/// 포트의 막대 칸 — **화면마다 따로 만들지 않는다.**
+///
+/// 칸 순서는 화면 순서([Portfolio.tree])이고, 묶음은 한 칸(묶음 합)이다.
+/// 묶음 안 종목이 허용 편차를 넘었으면 그 칸에 [WeightSegment.insideDrift].
+/// 묶음이 없으면 예전처럼 종목마다 한 칸이다.
+List<WeightSegment> weightSegmentsOf(Portfolio pf) {
+  final checks = Rebalancer.checks(pf);
+  final byKey = {for (final c in checks) c.key: c};
+  final overKeys = {
+    for (final o in Rebalancer.needsAdjusting(pf)) o.key,
+  };
+  return [
+    for (final n in pf.tree)
+      if (n.group case final g?)
+        WeightSegment(
+          currentWeight: byKey['group:${g.id}']?.currentWeight ?? 0,
+          targetWeight: g.targetWeight,
+          insideDrift: n.members.any((m) => overKeys.contains(m.id)),
+        )
+      else
+        WeightSegment(
+          currentWeight: byKey[n.item!.id]?.currentWeight ?? 0,
+          targetWeight: n.item!.targetWeight,
+        ),
+  ];
+}
 
 /// 비중 막대 한 구간.
 class WeightSegment {
@@ -10,9 +39,14 @@ class WeightSegment {
   /// 목표 비중 (%)
   final double targetWeight;
 
+  /// 묶음 구간에서 **묶음 안 종목이** 허용 편차를 넘었나.
+  /// 묶음 자체가 허용 안이어도 옅은 경고색으로 칠한다.
+  final bool insideDrift;
+
   const WeightSegment({
     required this.currentWeight,
     required this.targetWeight,
+    this.insideDrift = false,
   });
 }
 
@@ -55,7 +89,9 @@ class WeightBar extends StatelessWidget {
   /// 초과, 좁으면 미달이다.
   Color _colorFor(BuildContext context, WeightSegment s) {
     final drift = s.currentWeight - s.targetWeight;
-    if (threshold > 0 && drift.abs() < threshold) return context.weightOkFill;
+    if (threshold > 0 && drift.abs() < threshold) {
+      return s.insideDrift ? context.innerDriftFill : context.weightOkFill;
+    }
     return context.warningText;
   }
 

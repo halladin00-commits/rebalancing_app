@@ -249,7 +249,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reorderPortfolios => '포트폴리오 순서 변경';
 
   @override
-  String get reorderItems => '종목 목록 편집';
+  String get reorderItems => '종목 정리 · 묶기';
 
   @override
   String get holdingQty => '보유 수량';

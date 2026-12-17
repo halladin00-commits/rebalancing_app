@@ -53,7 +53,21 @@ class PortfolioItem {
   /// 보여야 한다. 낡은 값은 티가 나야 고칠 수 있다.
   int? cashUpdatedAt;
 
+  /// 포트 전체 대비 목표 비중 (%).
+  ///
+  /// 묶인 종목도 **이 값을 그대로 갖는다** — `묶음 목표 × groupWeight ÷ 100`.
+  /// [Portfolio.syncGroupTargets]가 맞춘다. 그래서 조정 계산 · 결산 · 그래프
+  /// 처럼 이 값을 읽는 곳은 묶음을 몰라도 그대로 맞고, 묶음을 모르는 옛 판이
+  /// 새 백업을 읽어도 종목별 목표로 평범하게 돈다 (2026-12-17 사용자 결정).
   double targetWeight;
+
+  /// 묶음 id. 묶지 않았으면 null. 예수금은 묶지 않는다.
+  String? groupId;
+
+  /// 묶음 **안**에서의 목표 비중 (%). 묶음 안 종목끼리 합이 100이다.
+  /// 묶지 않았으면 뜻이 없다(0).
+  double groupWeight;
+
   double shares;
   double currentPrice;
   double avgPrice;
@@ -70,6 +84,8 @@ class PortfolioItem {
     this.inWeight = true,
     this.cashUpdatedAt,
     this.targetWeight = 0,
+    this.groupId,
+    this.groupWeight = 0,
     this.shares = 0,
     this.currentPrice = 0,
     this.avgPrice = 0,
@@ -93,6 +109,9 @@ class PortfolioItem {
     'inWeight': inWeight,
     'cashUpdatedAt': cashUpdatedAt,
     'targetWeight': targetWeight,
+    // 묶은 종목만 적는다 — 묶음 없는 포트는 저장 내용이 예전과 같다.
+    if (groupId != null) 'groupId': groupId,
+    if (groupId != null) 'groupWeight': groupWeight,
     'shares': shares,
     'currentPrice': currentPrice,
     'avgPrice': avgPrice,
@@ -189,6 +208,8 @@ class PortfolioItem {
       inWeight: json['inWeight'] ?? true,
       cashUpdatedAt: json['cashUpdatedAt'],
       targetWeight: (json['targetWeight'] ?? 0).toDouble(),
+      groupId: json['groupId'] as String?,
+      groupWeight: (json['groupWeight'] ?? 0).toDouble(),
       shares: shares,
       currentPrice: (json['currentPrice'] ?? 0).toDouble(),
       avgPrice: avgPrice,
@@ -221,6 +242,9 @@ class PortfolioItem {
     bool? inWeight,
     int? cashUpdatedAt,
     double? targetWeight,
+    String? groupId,
+    double? groupWeight,
+    bool ungroup = false,
     double? shares,
     double? currentPrice,
     double? avgPrice,
@@ -236,6 +260,8 @@ class PortfolioItem {
     inWeight: inWeight ?? this.inWeight,
     cashUpdatedAt: cashUpdatedAt ?? this.cashUpdatedAt,
     targetWeight: targetWeight ?? this.targetWeight,
+    groupId: ungroup ? null : (groupId ?? this.groupId),
+    groupWeight: ungroup ? 0 : (groupWeight ?? this.groupWeight),
     shares: shares ?? this.shares,
     currentPrice: currentPrice ?? this.currentPrice,
     avgPrice: avgPrice ?? this.avgPrice,
@@ -243,6 +269,76 @@ class PortfolioItem {
     createdAt: createdAt ?? this.createdAt,
     transactions: transactions ?? List.from(this.transactions),
   );
+}
+
+/// 종목 묶음 — 「주식 · 채권」처럼 자산군으로 묶어 비중을 정한다
+/// (2026-12-17 사용자 결정, Play 리뷰 요청).
+///
+/// 종목 목표 = 묶음 목표 × 종목의 묶음 안 비중. 「조정 필요」는 두 겹으로 본다 —
+/// 묶음 비중은 포트의 허용 편차로, 묶음 안 종목은 [threshold]로
+/// (`Rebalancer.checks`).
+class ItemGroup {
+  String id;
+  String name;
+
+  /// 포트 전체 대비 목표 비중 (%).
+  double targetWeight;
+
+  /// 묶음 **안** 비중의 허용 편차 (%p). 0이면 조금만 벗어나도 조정 필요.
+  double threshold;
+
+  /// 새 묶음의 허용 편차. 40%인 종목이 30~50% 안이면 그대로 둔다.
+  static const defaultThreshold = 10.0;
+
+  /// 묶음 이름 최대 길이 — 「채권 안 최대 편차」처럼 문장 속에 들어가므로
+  /// 길면 좁은 폰에서 줄이 갈라진다.
+  static const maxNameLength = 10;
+
+  ItemGroup({
+    required this.id,
+    required this.name,
+    this.targetWeight = 0,
+    this.threshold = defaultThreshold,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'targetWeight': targetWeight,
+        'threshold': threshold,
+      };
+
+  factory ItemGroup.fromJson(Map<String, dynamic> json) => ItemGroup(
+        id: json['id'] ?? '',
+        name: json['name'] ?? '',
+        targetWeight: (json['targetWeight'] ?? 0).toDouble(),
+        threshold: (json['threshold'] ?? defaultThreshold).toDouble(),
+      );
+
+  ItemGroup copyWith({String? name, double? targetWeight, double? threshold}) =>
+      ItemGroup(
+        id: id,
+        name: name ?? this.name,
+        targetWeight: targetWeight ?? this.targetWeight,
+        threshold: threshold ?? this.threshold,
+      );
+}
+
+/// 화면에 늘어놓는 한 줄 — 묶음(안에 든 종목과 함께)이거나 묶지 않은 종목
+/// ([Portfolio.tree]).
+class TreeNode {
+  final ItemGroup? group;
+  final PortfolioItem? item;
+
+  /// 묶음에 든 종목 — 포트의 종목 순서대로. 종목 줄이면 비어 있다.
+  final List<PortfolioItem> members;
+
+  const TreeNode.group(ItemGroup this.group, this.members) : item = null;
+  const TreeNode.item(PortfolioItem this.item)
+      : group = null,
+        members = const [];
+
+  bool get isGroup => group != null;
 }
 
 /// 포트폴리오
@@ -280,6 +376,9 @@ class Portfolio {
 
   List<PortfolioItem> items;
 
+  /// 종목 묶음. 순서가 곧 화면 순서다. 비어 있으면 지금까지와 똑같은 포트다.
+  List<ItemGroup> groups;
+
   // 그래프 커스터마이즈
   String graphTitle;                   // 도넛 중앙 텍스트
   Map<String, String> graphColors;    // itemId → hex color
@@ -300,11 +399,13 @@ class Portfolio {
     this.lastUpdated,
     this.lastRebalancedAt,
     List<PortfolioItem>? items,
+    List<ItemGroup>? groups,
     String? graphTitle,
     Map<String, String>? graphColors,
     Map<String, String>? graphNames,
     List<String>? graphOrder,
   })  : items = items ?? [],
+        groups = groups ?? [],
         graphTitle = graphTitle ?? '',
         graphColors = graphColors ?? {},
         graphNames = graphNames ?? {},
@@ -373,6 +474,142 @@ class Portfolio {
   double get weightSum =>
       weighedItems.fold(0.0, (sum, item) => sum + item.targetWeight);
 
+  // ── 묶음 ──
+
+  bool get hasGroups => groups.isNotEmpty;
+
+  ItemGroup? groupById(String? id) {
+    if (id == null) return null;
+    for (final g in groups) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+
+  ItemGroup? groupOf(PortfolioItem item) => groupById(item.groupId);
+
+  /// 묶음 안 종목 — 포트의 종목 순서대로.
+  List<PortfolioItem> membersOf(String groupId) =>
+      items.where((i) => i.groupId == groupId).toList();
+
+  /// 묶지 않은 종목(예수금 포함) — 포트의 종목 순서대로.
+  List<PortfolioItem> get ungroupedItems =>
+      items.where((i) => i.groupId == null).toList();
+
+  /// 화면에 늘어놓는 순서 — **묶음 먼저**(묶음 순서대로, 안은 종목 순서),
+  /// 그다음 묶지 않은 종목. 자산 목록 · 비중 막대 · 목표 비중 · 종목 정리가
+  /// 모두 이 순서를 쓴다 — 화면마다 순서가 다르면 같은 포트가 달라 보인다.
+  /// 묶음이 없으면 종목 순서 그대로다.
+  List<TreeNode> get tree => [
+        for (final g in groups)
+          if (membersOf(g.id) case final m when m.isNotEmpty)
+            TreeNode.group(g, m),
+        for (final i in ungroupedItems) TreeNode.item(i),
+      ];
+
+  /// 묶음과 종목 목표를 맞춘다 — 읽은 뒤와 고친 뒤마다 부른다.
+  ///
+  /// - 없는 묶음을 가리키는 종목 · 예수금은 묶음에서 뺀다(목표는 그대로 갖고 나온다).
+  /// - 종목이 하나도 없는 묶음은 지운다.
+  /// - 묶인 종목의 목표 = 묶음 목표 × 묶음 안 비중 ÷ 100.
+  void syncGroupTargets() {
+    if (groups.isEmpty && items.every((i) => i.groupId == null)) return;
+    final ids = {for (final g in groups) g.id};
+    for (final i in items) {
+      if (i.groupId == null) continue;
+      if (i.isCash || !ids.contains(i.groupId)) {
+        i.groupId = null;
+        i.groupWeight = 0;
+      }
+    }
+    final used = {for (final i in items) if (i.groupId != null) i.groupId!};
+    groups.removeWhere((g) => !used.contains(g.id));
+    // 묶음 안 비중 합이 100이 아니면(묶음 종목을 지웠을 때) 남은 종목의
+    // 목표를 지키며 다시 낸다 — 지운 종목의 몫은 합에서 빠진다.
+    // 묶지 않은 종목을 지울 때와 같은 동작이다.
+    final off = <String>{
+      for (final g in groups)
+        if ((membersOf(g.id).fold(0.0, (s, i) => s + i.groupWeight) - 100)
+                .abs() >
+            0.01)
+          g.id
+    };
+    if (off.isNotEmpty) _refitGroups(off);
+    for (final i in items) {
+      final g = groupOf(i);
+      if (g != null) {
+        i.targetWeight = _clean(g.targetWeight * i.groupWeight / 100);
+      }
+    }
+  }
+
+  /// 곱셈 · 나눗셈 찌꺼기를 턴다 — 16이 `15.999999999999998`로 저장되면
+  /// 목표 비중 칸에 그대로 찍힌다. 소수 아홉째 자리면 계산에는 차이가 없다.
+  static double _clean(double v) => double.parse(v.toStringAsFixed(9));
+
+  static int _groupSeq = 0;
+  static String newGroupId() =>
+      'g${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_groupSeq++}';
+
+  /// [itemIds]로 새 묶음을 만든다. **종목 목표는 바뀌지 않는다** —
+  /// 묶음 목표는 고른 종목 목표의 합이다. 예수금은 묶지 않는다.
+  ItemGroup createGroup(String name, Iterable<String> itemIds) {
+    final g = ItemGroup(id: newGroupId(), name: name);
+    groups.add(g);
+    moveToGroup(itemIds, g.id);
+    return g;
+  }
+
+  /// [itemIds]를 [groupId] 묶음으로 옮긴다(다른 묶음에 있던 것도).
+  /// 종목 목표는 그대로이고, 오가는 묶음의 목표와 묶음 안 비중이 다시 난다.
+  void moveToGroup(Iterable<String> itemIds, String groupId) {
+    if (groupById(groupId) == null) return;
+    final wanted = itemIds.toSet();
+    final touched = <String>{groupId};
+    for (final i in items) {
+      if (!wanted.contains(i.id) || i.isCash || i.groupId == groupId) continue;
+      if (i.groupId != null) touched.add(i.groupId!);
+      i.groupId = groupId;
+    }
+    _refitGroups(touched);
+    syncGroupTargets();
+  }
+
+  /// [itemIds]를 묶음에서 뺀다. 종목은 그때 목표를 그대로 갖고 나온다.
+  void ungroupItems(Iterable<String> itemIds) {
+    final wanted = itemIds.toSet();
+    final touched = <String>{};
+    for (final i in items) {
+      if (!wanted.contains(i.id) || i.groupId == null) continue;
+      touched.add(i.groupId!);
+      i.groupId = null;
+      i.groupWeight = 0;
+    }
+    _refitGroups(touched);
+    syncGroupTargets();
+  }
+
+  /// 묶음 풀기 — 종목은 남고 목표도 그대로다.
+  void dissolveGroup(String groupId) =>
+      ungroupItems([for (final i in membersOf(groupId)) i.id]);
+
+  /// 종목 목표(`targetWeight`)를 **지키면서** 묶음 목표와 묶음 안 비중을 다시 낸다.
+  /// 목표가 모두 0이면 묶음 안은 똑같이 나눈다.
+  void _refitGroups(Set<String> groupIds) {
+    for (final id in groupIds) {
+      final g = groupById(id);
+      if (g == null) continue;
+      final members = membersOf(id);
+      if (members.isEmpty) continue;
+      final sum = members.fold(0.0, (s, i) => s + i.targetWeight);
+      g.targetWeight = _clean(sum);
+      for (final i in members) {
+        i.groupWeight =
+            sum > 0 ? i.targetWeight / sum * 100 : 100 / members.length;
+      }
+    }
+  }
+
   /// 종목의 기준통화 환산 가격
   double _priceInBase(PortfolioItem item) {
     if (item.isCash) return 1;
@@ -437,13 +674,20 @@ class Portfolio {
     'lastUpdated': lastUpdated,
     'lastRebalancedAt': lastRebalancedAt,
     'items': items.map((e) => e.toJson()).toList(),
+    // 묶음이 있을 때만 — 없으면 저장 내용이 예전과 같다.
+    if (groups.isNotEmpty) 'groups': groups.map((g) => g.toJson()).toList(),
     'graphTitle': graphTitle,
     'graphColors': graphColors,
     'graphNames': graphNames,
     'graphOrder': graphOrder,
   };
 
-  factory Portfolio.fromJson(Map<String, dynamic> json) => Portfolio(
+  /// 읽는 자리에서 묶음과 종목 목표를 한 번 맞춘다([syncGroupTargets]) —
+  /// 저장 파일이든 백업 복원이든 자료는 반드시 이 문을 지난다.
+  factory Portfolio.fromJson(Map<String, dynamic> json) =>
+      Portfolio._fromJson(json)..syncGroupTargets();
+
+  factory Portfolio._fromJson(Map<String, dynamic> json) => Portfolio(
     id: json['id'] ?? '',
     name: json['name'] ?? '',
     currency: json['currency'] ?? 'KRW',
@@ -460,6 +704,10 @@ class Portfolio {
     lastRebalancedAt: json['lastRebalancedAt'],
     items: (json['items'] as List<dynamic>?)
             ?.map((e) => PortfolioItem.fromJson(e))
+            .toList() ??
+        [],
+    groups: (json['groups'] as List<dynamic>?)
+            ?.map((e) => ItemGroup.fromJson(e as Map<String, dynamic>))
             .toList() ??
         [],
     graphTitle: json['graphTitle'] ?? '',
@@ -489,6 +737,7 @@ class Portfolio {
     int? lastUpdated,
     int? lastRebalancedAt,
     List<PortfolioItem>? items,
+    List<ItemGroup>? groups,
     String? graphTitle,
     Map<String, String>? graphColors,
     Map<String, String>? graphNames,
@@ -507,6 +756,7 @@ class Portfolio {
     lastUpdated: lastUpdated ?? this.lastUpdated,
     lastRebalancedAt: lastRebalancedAt ?? this.lastRebalancedAt,
     items: items ?? this.items.map((e) => e.copyWith()).toList(),
+    groups: groups ?? this.groups.map((g) => g.copyWith()).toList(),
     graphTitle: graphTitle ?? this.graphTitle,
     graphColors: graphColors ?? Map.from(this.graphColors),
     graphNames: graphNames ?? Map.from(this.graphNames),
