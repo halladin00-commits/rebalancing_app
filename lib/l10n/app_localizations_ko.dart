@@ -910,6 +910,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get ledgerDeposit => '추가 입금';
+
+  @override
+  String get ledgerWithdraw => '빼는 돈';
+
+  @override
   String get sellProceeds => '매도 대금';
 
   @override

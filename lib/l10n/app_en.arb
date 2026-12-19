@@ -591,6 +591,8 @@
       }
     }
   },
+  "ledgerDeposit": "New cash",
+  "ledgerWithdraw": "Cash taken out",
   "sellProceeds": "Sale proceeds",
   "buyCostN": "Purchases ({count})",
   "@buyCostN": {

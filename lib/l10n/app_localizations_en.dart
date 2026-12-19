@@ -928,6 +928,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get ledgerDeposit => 'New cash';
+
+  @override
+  String get ledgerWithdraw => 'Cash taken out';
+
+  @override
   String get sellProceeds => 'Sale proceeds';
 
   @override

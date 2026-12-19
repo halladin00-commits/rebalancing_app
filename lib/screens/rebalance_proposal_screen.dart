@@ -261,17 +261,8 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         baseDeltas = {for (final b in base.results) b.id: b.delta};
       }
     }
-    double proceeds = 0, cost = 0;
-    for (final r in trades) {
-      final item = pf.items.firstWhere((i) => i.id == r.id);
-      final amt = _amountOf(pf, item, r.delta);
-      if (r.delta > 0) {
-        cost += amt;
-      } else {
-        proceeds += amt;
-      }
-    }
-    final diff = proceeds - cost;
+    final (:deposit, :proceeds, :cost, :diff) = _ledgerOf(pf, trades);
+    final negColor = context.watch<PnlColorNotifier>().negativeColor;
 
     Widget line(String label, String value, {Color? color, bool bold = false}) =>
         MoneyLine(
@@ -298,13 +289,19 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         CaptureCard(
           padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
           children: [
+            if (deposit > 0)
+              line(l10n.ledgerDeposit, '+${fmtMoney(deposit, pf.currency)}',
+                  color: context.brandOnLight),
+            if (deposit < 0)
+              line(l10n.ledgerWithdraw, '−${fmtMoney(-deposit, pf.currency)}',
+                  color: negColor),
             if (proceeds > 0)
               line(l10n.sellProceeds, '+${fmtMoney(proceeds, pf.currency)}',
                   color: context.brandOnLight),
             if (cost > 0)
               line(l10n.buyCostN(trades.where((r) => r.delta > 0).length),
                   '−${fmtMoney(cost, pf.currency)}',
-                  color: context.watch<PnlColorNotifier>().negativeColor),
+                  color: negColor),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Divider(height: 1, color: context.dividerColor),
@@ -949,6 +946,33 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     return delta.abs() * item.currentPrice * fx;
   }
 
+  /// 예수금 칸의 돈 — **화면과 그림이 같이 쓴다.**
+  ///
+  /// `추가 입금으로`에 넣은 돈(뺄 돈은 음수)도 센다. 조정 계산이 총액에
+  /// 그 돈을 더해 수량을 잡으므로, 여기서 빼먹으면 300만 원을 넣고 296만
+  /// 원어치를 사는데 「더 필요 296만 원」이 나온다 (1.5.0까지 그랬다).
+  /// 보유 안에서 모드는 입금액을 0으로 되돌리므로 따로 가를 필요가 없다.
+  ({double deposit, double proceeds, double cost, double diff}) _ledgerOf(
+      Portfolio pf, List<RebalanceItemResult> trades) {
+    double proceeds = 0, cost = 0;
+    for (final r in trades) {
+      final item = pf.items.firstWhere((i) => i.id == r.id);
+      final amt = _amountOf(pf, item, r.delta);
+      if (r.delta > 0) {
+        cost += amt;
+      } else {
+        proceeds += amt;
+      }
+    }
+    final deposit = pf.additionalInvestment;
+    return (
+      deposit: deposit,
+      proceeds: proceeds,
+      cost: cost,
+      diff: deposit + proceeds - cost,
+    );
+  }
+
   /// 거래 한 줄 (시안 v20a·v20b).
   ///
   /// v18d는 수량을 24px로 크게 뽑았지만, 결론이 편차로 옮겨간 이상 줄마다
@@ -1283,17 +1307,7 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
 
     final buyCount = trades.where((r) => r.delta > 0).length;
 
-    double proceeds = 0, cost = 0;
-    for (final r in trades) {
-      final item = pf.items.firstWhere((i) => i.id == r.id);
-      final amt = _amountOf(pf, item, r.delta);
-      if (r.delta > 0) {
-        cost += amt;
-      } else {
-        proceeds += amt;
-      }
-    }
-    final diff = proceeds - cost;
+    final (:deposit, :proceeds, :cost, :diff) = _ledgerOf(pf, trades);
 
     RebalanceItemResult? cashResult;
     if (cash != null) {
@@ -1347,6 +1361,16 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
             ],
           ),
           const SizedBox(height: 9),
+          if (deposit != 0) ...[
+            deposit > 0
+                ? line(l10n.ledgerDeposit,
+                    '+${fmtMoney(deposit, pf.currency)}',
+                    color: context.brandOnLight)
+                : line(l10n.ledgerWithdraw,
+                    '−${fmtMoney(-deposit, pf.currency)}',
+                    color: pnlColors.negativeColor),
+            const SizedBox(height: 5),
+          ],
           if (proceeds > 0) ...[
             line(l10n.sellProceeds, '+${fmtMoney(proceeds, pf.currency)}',
                 color: context.brandOnLight),

@@ -1706,6 +1706,18 @@ abstract class AppLocalizations {
   /// **'예수금 하나로 매수 {count}건'**
   String cashLedgerTitle(int count);
 
+  /// No description provided for @ledgerDeposit.
+  ///
+  /// In ko, this message translates to:
+  /// **'추가 입금'**
+  String get ledgerDeposit;
+
+  /// No description provided for @ledgerWithdraw.
+  ///
+  /// In ko, this message translates to:
+  /// **'빼는 돈'**
+  String get ledgerWithdraw;
+
   /// No description provided for @sellProceeds.
   ///
   /// In ko, this message translates to:

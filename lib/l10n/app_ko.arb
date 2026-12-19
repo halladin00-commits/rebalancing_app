@@ -601,6 +601,8 @@
       }
     }
   },
+  "ledgerDeposit": "추가 입금",
+  "ledgerWithdraw": "빼는 돈",
   "sellProceeds": "매도 대금",
   "buyCostN": "매수 대금 {count}건",
   "@buyCostN": {
