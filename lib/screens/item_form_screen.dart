@@ -9,6 +9,7 @@ import '../widgets/custom_date_picker.dart';
 import '../widgets/group_name_dialog.dart';
 import '../widgets/group_picker_sheet.dart';
 import '../widgets/list_card.dart';
+import '../widgets/word_text.dart';
 import '../utils/date_label.dart';
 
 /// 종목 직접 등록 · 편집.
@@ -255,7 +256,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                 Icon(Icons.info_outline, size: 15, color: context.textTertiary),
                 const SizedBox(width: 7),
                 Expanded(
-                  child: Text(
+                  child: WordText(
                     // 편집 중에는 수량이 잠겨 있으므로 "수량을 넣으면"이라는
                     // 말이 맞지 않는다. 왜 잠겼는지를 대신 알려준다.
                     _isCash

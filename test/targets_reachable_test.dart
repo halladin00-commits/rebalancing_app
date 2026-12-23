@@ -30,14 +30,13 @@ void main() {
   });
 
   test('허용 편차 칩을 누르면 고치러 갈 수 있다', () {
-    // 허용 편차가 앱에서 보이는 유일한 자리다.
-    final i = reb.indexOf('허용 ±');
-    // 캡처용이 먼저 나오므로 화면용(뒤쪽)을 본다.
-    final j = reb.indexOf('허용 ±', i + 1);
-    expect(j, isNot(-1), reason: '화면용 허용 칩을 못 찾았다');
+    // 머리글 칩은 「판정한 허용 폭」을 적는 자리 하나뿐이다. 몇 번째
+    // 「허용 ±」인지로 찾으면 주석을 집는다 — 실제로 그러고도 통과했다.
+    final j = reb.indexOf('허용 ±\${_trimZero(worst.tolerance)}');
+    expect(j, isNot(-1), reason: '머리글 허용 칩을 못 찾았다');
 
     // 칩 언저리에 누르는 장치와 화살표가 있어야 한다.
-    final around = reb.substring(j - 700, j + 400);
+    final around = reb.substring(j - 700, j + 600);
     expect(around.contains('_openTargets'), isTrue,
         reason: '허용 칩이 안 눌린다 — 고치러 갈 길이 ⋮ 메뉴뿐이 된다');
     expect(around.contains('chevron_right'), isTrue,

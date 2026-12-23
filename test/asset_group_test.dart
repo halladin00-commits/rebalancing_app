@@ -189,6 +189,33 @@ void main() {
       expect(keys, containsAll(['spx', 'k200', 'ust']));
     });
 
+    test('포트끼리 견줄 때 — 허용 0인 포트의 작은 편차가 큰 편차를 가리지 않는다', () {
+      // 자산 첫 화면 「조정 필요」 카드는 가장 벗어난 포트 하나만 적는다.
+      // 허용 편차가 0이면 허용 폭 대비 크기가 무한대라 0.3%p가 12%p를 이겼다.
+      Portfolio two(String id, double a, double threshold) =>
+          Portfolio(id: id, name: id, rebalancingThreshold: threshold, items: [
+            for (final (k, w) in [('a', a), ('b', 100 - a)])
+              PortfolioItem(
+                  id: '$id$k',
+                  name: '$id$k',
+                  ticker: '$id$k',
+                  market: 'KR',
+                  targetWeight: 50,
+                  shares: w,
+                  currentPrice: 10000),
+          ]);
+      DriftCheck top(Portfolio pf) => Rebalancer.needsAdjusting(pf).first;
+      final small = top(two('허용0', 50.3, 0)); // +0.3%p, 허용 0
+      final big = top(two('허용5', 62, 5)); // +12%p, 허용 5
+      expect(big.worseThan(small), isTrue);
+      expect(small.worseThan(big), isFalse);
+
+      // 둘 다 허용 폭이 있으면 예전대로 허용 폭 대비 크기
+      final wide = top(two('허용10', 64, 10)); // +14%p, 1.4배
+      expect(big.worseThan(wide), isTrue); // 2.4배
+      expect(wide.worseThan(big), isFalse);
+    });
+
     test('조정 계산의 방아쇠도 묶음 판정을 쓴다', () {
       // 묶음이 없으면 허용 안 → 거래 없음
       expect(Rebalancer.calculate(pension(grouped: false))!.hasChanges, isFalse);

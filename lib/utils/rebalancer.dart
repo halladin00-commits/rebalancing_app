@@ -77,6 +77,15 @@ class DriftCheck {
       ? drift.abs() / tolerance
       : (drift.abs() > 0 ? double.infinity : 0);
 
+  /// [other]보다 더 벗어났나 — **포트끼리** 견줄 때 쓴다(자산 첫 화면 카드).
+  ///
+  /// 허용 편차가 0인 포트는 0.3%p만 어긋나도 [severity]가 무한대다. 그대로
+  /// 견주면 12%p 벗어난 포트를 0.3%p인 포트가 가린다 — 한쪽이라도 0이면
+  /// 편차 크기로 견준다.
+  bool worseThan(DriftCheck other) => tolerance > 0 && other.tolerance > 0
+      ? severity > other.severity
+      : drift.abs() > other.drift.abs();
+
   /// 화면 · 알림에 쓰는 이름. 예수금은 [isKo]에 맞춰 부른다.
   String name(bool isKo) {
     if (scope == DriftScope.group) return group!.name;

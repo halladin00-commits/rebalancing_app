@@ -28,6 +28,8 @@ import '../utils/date_label.dart';
 /// 허용 편차는 포트마다 다르므로 헤더에 대표값을 쓰지 않는다.
 /// 대신 카드마다 `허용 ±N%p`를 편차 바로 옆에 두어,
 /// 같은 편차가 어떤 포트에서는 "유지"인 이유가 한 줄에서 설명되게 한다.
+/// 묶음 안 편차(「채권 안 +6.0%p」)면 그 묶음의 허용 폭을 적는다 — 포트의
+/// ±5%p를 적으면 넘었는데 「유지」인 것처럼 보인다.
 class RebalanceTabScreen extends StatefulWidget {
   const RebalanceTabScreen({super.key});
 
@@ -299,13 +301,17 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
           ),
         ),
         const SizedBox(height: 13),
-        Row(
-          children: [
-            _headerChip(
-                context, isKo ? '허용 편차는 포트별 설정' : 'Tolerance is per portfolio'),
-            _headerChip(context, '  ·  '),
-            _headerChip(context, timeStr),
-          ],
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            children: [
+              _headerChip(context,
+                  isKo ? '허용 편차는 포트별 설정' : 'Tolerance is per portfolio'),
+              _headerChip(context, '  ·  '),
+              _headerChip(context, timeStr),
+            ],
+          ),
         ),
       ],
     );
@@ -433,6 +439,7 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
     // 허용 폭 대비 가장 벗어난 줄 (리밸런싱 화면 머리글의 「최대 편차」와 같다).
     // 묶음 안 종목이면 단위가 다르다 — 「채권 안」을 붙인다.
     final top = checks.isEmpty ? null : checks.first;
+    final tolerance = top?.tolerance ?? pf.rebalancingThreshold;
     final maxDriftText = top == null
         ? fmtPp(0, isKo)
         : top.scope == DriftScope.inner
@@ -520,45 +527,65 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
                 segments: weightSegmentsOf(pf),
               ),
               const SizedBox(height: 11),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(
-                    child: Text(
-                      isKo
-                          ? '${pf.items.length}종목 · ${lastRebalancedLabel(context, pf)}'
-                          : '${pf.items.length} holdings · ${lastRebalancedLabel(context, pf)}',
-                      style: TextStyle(
-                          fontSize: DS.body,
-                          fontWeight: FontWeight.w500,
-                          color: context.textSecondary),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              // 한 줄에 안 들어가면 편차가 아랫줄로 간다 — 묶음 이름이 길거나
+              // 글자가 크면 왼쪽이 「6종…」이 되고 오른쪽은 카드를 넘쳤다.
+              // 폭을 꽉 채워야 spaceBetween이 편차를 오른쪽 끝으로 민다.
+              SizedBox(
+                width: double.infinity,
+                child: LayoutBuilder(
+                  builder: (context, c) => Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 8,
+                    runSpacing: 5,
+                    children: [
+                      Text(
+                        isKo
+                            ? '${pf.items.length}종목 · ${lastRebalancedLabel(context, pf)}'
+                            : '${pf.items.length} holdings · ${lastRebalancedLabel(context, pf)}',
+                        style: TextStyle(
+                            fontSize: DS.body,
+                            fontWeight: FontWeight.w500,
+                            color: context.textSecondary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: c.maxWidth),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                isKo
+                                    ? '허용 ±${_trimZero(tolerance)}%p'
+                                    : '±${_trimZero(tolerance)}pp',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.textSecondary),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                maxDriftText,
+                                style: TextStyle(
+                                  fontSize: DS.sectionTitle,
+                                  fontWeight: FontWeight.w700,
+                                  // 편차는 손익이 아니므로 손익 색 설정과 분리한다
+                                  color: needsAdjusting
+                                      ? context.warningText
+                                      : context.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isKo
-                        ? '허용 ±${_trimZero(pf.rebalancingThreshold)}%p'
-                        : '±${_trimZero(pf.rebalancingThreshold)}pp',
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: context.textSecondary),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    maxDriftText,
-                    style: TextStyle(
-                      fontSize: DS.sectionTitle,
-                      fontWeight: FontWeight.w700,
-                      // 편차는 손익이 아니므로 손익 색 설정과 분리한다
-                      color: needsAdjusting
-                          ? context.warningText
-                          : context.textSecondary,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ] else ...[
               const SizedBox(height: 10),

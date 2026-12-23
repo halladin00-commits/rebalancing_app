@@ -19,6 +19,7 @@ import '../widgets/app_menu.dart';
 import '../widgets/capture_frame.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/weight_bar.dart';
+import '../widgets/word_text.dart';
 import 'rebalance_proposal_screen.dart';
 
 /// 포트폴리오 하나의 편차 진단 (v18b · 묶음 트리 2026-12-17).
@@ -291,8 +292,15 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
             // **허용 편차가 앱에서 보이는 유일한 자리다.** 여기가 안 눌리면
             // 고치러 갈 길이 ⋮ 메뉴뿐이라 사실상 못 찾는다.
             // 화살표를 붙여 눌리는 것임을 밝힌다 — 칩은 보통 안 눌린다.
+            //
+            // **아래 숫자를 판정한 허용 폭을 적는다.** 「채권 안」 편차에 포트의
+            // ±5%p를 적으면 +6%p가 「유지」인 까닭을 알 수 없다. 누르면 그
+            // 허용 폭을 고치는 화면으로 간다.
             GestureDetector(
-              onTap: forCapture ? null : () => _openTargets(pf),
+              onTap: forCapture
+                  ? null
+                  : () => _openTargets(pf,
+                      groupId: inner ? worst.group!.id : null),
               behavior: HitTestBehavior.opaque,
               child: Container(
                 padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
@@ -303,8 +311,8 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(
                     isKo
-                        ? '허용 ±${_trimZero(pf.rebalancingThreshold)}%p'
-                        : '±${_trimZero(pf.rebalancingThreshold)}pp',
+                        ? '허용 ±${_trimZero(worst.tolerance)}%p'
+                        : '±${_trimZero(worst.tolerance)}pp',
                     style: TextStyle(
                         fontSize: DS.caption,
                         fontWeight: FontWeight.w700,
@@ -362,7 +370,7 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
+        WordText(
           needsAdjusting
               ? (isKo
                   ? '${withJosa(name, Josa.iGa)} ${inner ? '$groupName 안 ' : ''}목표보다 ${more ? '많습니다' : '적습니다'}'
@@ -399,12 +407,16 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
           Icon(Icons.balance, size: 17, color: context.brand),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(
-              isKo ? '목표 비중 · 허용 편차 바꾸기' : 'Change targets & tolerance',
-              style: TextStyle(
-                  fontSize: DS.rowName,
-                  fontWeight: FontWeight.w600,
-                  color: context.brand),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                isKo ? '목표 비중 · 허용 편차 바꾸기' : 'Change targets & tolerance',
+                style: TextStyle(
+                    fontSize: DS.rowName,
+                    fontWeight: FontWeight.w600,
+                    color: context.brand),
+              ),
             ),
           ),
           Icon(Icons.chevron_right, size: 18, color: context.textTertiary),

@@ -733,7 +733,7 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
       final over = Rebalancer.needsAdjusting(pf);
       if (over.isEmpty) continue;
       final c = over.first;
-      if (worstCheck == null || c.severity > worstCheck.severity) {
+      if (worstCheck == null || c.worseThan(worstCheck)) {
         worst = pf;
         worstCount = over.length;
         worstCheck = c;
@@ -745,15 +745,18 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
         ? '$worstCount${worstHasGroupLine ? '개' : '종목'}'
         : '$worstCount ${worstHasGroupLine ? 'items' : 'holdings'}';
     final inner = worstCheck?.scope == DriftScope.inner;
-    final maxText = worstCheck == null
+    // 「채권 안」 · 「최대」와 숫자를 나눈다 — 자리가 모자라면 앞이 줄고
+    // **숫자는 끝까지 보인다.** 한 줄로 두면 「1종목 · 채권 안 …」이 됐다.
+    final whereText = worstCheck == null
         ? ''
         : inner
             ? (isKo
-                ? '${worstCheck.group!.name} 안 ${fmtPp(worstCheck.drift, true, digits: 1)}'
-                : 'in ${worstCheck.group!.name} ${fmtPp(worstCheck.drift, false, digits: 1)}')
-            : (isKo
-                ? '최대 ${fmtPp(worstCheck.drift, true)}'
-                : 'max ${fmtPp(worstCheck.drift, false)}');
+                ? '${worstCheck.group!.name} 안'
+                : 'in ${worstCheck.group!.name}')
+            : (isKo ? '최대' : 'max');
+    final driftText = worstCheck == null
+        ? ''
+        : fmtPp(worstCheck.drift, isKo, digits: inner ? 1 : 2);
 
     // 시세가 없어 편차를 못 낸 포트 — "괜찮다"와 섞이면 안 된다
     final unknownCount =
@@ -782,7 +785,8 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
                     icon: Icons.error_outline,
                     label: isKo ? '조정 필요' : 'Needs adjusting',
                     title: worst.name,
-                    sub: '$countText · $maxText',
+                    sub: '$countText · $whereText',
+                    subValue: driftText,
                     titleFg: context.onWarningTitle,
                     bodyFg: context.onWarningBody,
                     onTap: () => widget.onNavigateToTab?.call(1),
@@ -863,6 +867,7 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
     required String label,
     required String title,
     required String sub,
+    String? subValue,
     required VoidCallback onTap,
     required Color titleFg,
     required Color bodyFg,
@@ -905,13 +910,32 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
             const SizedBox(height: 3),
-            Text(sub,
-                style: TextStyle(
-                    fontSize: DS.body,
-                    fontWeight: FontWeight.w500,
-                    color: bodyFg),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
+            Row(children: [
+              Flexible(
+                child: Text(sub,
+                    style: TextStyle(
+                        fontSize: DS.body,
+                        fontWeight: FontWeight.w500,
+                        color: bodyFg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ),
+              // 숫자가 폭을 넘으면 자르지 않고 줄인다. 100은 320dp 폰의 카드
+              // 안쪽(111) 언저리다 — 두 카드의 높이를 맞추는 IntrinsicHeight
+              // 안이라 LayoutBuilder로는 폭을 잴 수 없다.
+              if (subValue != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 100),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(' $subValue',
+                        style: TextStyle(
+                            fontSize: DS.body,
+                            fontWeight: FontWeight.w500,
+                            color: bodyFg)),
+                  ),
+                ),
+            ]),
           ],
         ),
       ),

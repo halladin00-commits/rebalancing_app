@@ -34,6 +34,22 @@ void main() {
     });
   });
 
+  group('퍼센트포인트', () {
+    test('부호를 붙인다', () {
+      expect(fmtPp(11.87, true, digits: 1), '+11.9%p');
+      expect(fmtPp(-0.24, true, digits: 1), '−0.2%p');
+      expect(fmtPp(2.46, false), '+2.46pp');
+    });
+
+    test('반올림해서 0이면 부호가 없다 — 「−0.0%p」는 틀린 값처럼 보인다', () {
+      expect(fmtPp(-0.04, true, digits: 1), '0.0%p');
+      expect(fmtPp(0.04, true, digits: 1), '0.0%p');
+      expect(fmtPp(0, true), '0.00%p');
+      // 자릿수가 늘면 값이 보이니 부호도 돌아온다
+      expect(fmtPp(-0.04, true), '−0.04%p');
+    });
+  });
+
   group('종목 단가', () {
     test('시장으로 통화를 정한다', () {
       expect(fmtPrice(134000, 'KR'), '₩134,000');

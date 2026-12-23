@@ -60,6 +60,9 @@ class AppLogo extends StatelessWidget {
         SizedBox(width: iconSize * 0.30),
         Text(
           'REBALANCING',
+          // 로고는 읽는 글이 아니라 그림이다. 글자 크기 설정을 따라 커지면
+          // 좁은 폰에서 새로고침 단추와 겹친다.
+          textScaler: TextScaler.noScaling,
           style: TextStyle(
             fontSize: iconSize * 0.70,
             fontWeight: FontWeight.w700,

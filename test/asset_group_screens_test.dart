@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,9 +13,12 @@ import 'package:rebalancing_app/services/holdings_scan.dart';
 import 'package:rebalancing_app/services/stock_search_service.dart';
 import 'package:rebalancing_app/screens/organize_items_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_graph_screen.dart';
+import 'package:rebalancing_app/screens/portfolio_list_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_rebalance_screen.dart';
 import 'package:rebalancing_app/screens/rebalance_proposal_screen.dart';
+import 'package:rebalancing_app/screens/rebalance_tab_screen.dart';
 import 'package:rebalancing_app/screens/target_weights_screen.dart';
+import 'package:rebalancing_app/widgets/word_text.dart';
 
 import 'fixtures/pension.dart';
 
@@ -67,6 +71,55 @@ void main() {
     return provider;
   }
 
+  /// 아무 포트나 그린다 — [pump]은 시안 예시(연금저축)만 그린다.
+  Future<PortfolioProvider> pumpPf(WidgetTester t, Portfolio pf, Widget home,
+      {Size size = const Size(390, 1600), double scale = 1.0}) async {
+    t.view.devicePixelRatio = 1.0;
+    t.view.physicalSize = size;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final provider = PortfolioProvider();
+    await t.runAsync(() => provider.addPortfolio(pf));
+    await t.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: provider),
+        ChangeNotifierProvider(create: (_) => PnlColorNotifier()),
+      ],
+      child: MaterialApp(
+        locale: const Locale('ko'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: home,
+      ),
+    ));
+    await t.pumpAndSettle();
+    return provider;
+  }
+
+  PortfolioItem even(String id, double target) => PortfolioItem(
+      id: id,
+      name: '종목$id',
+      ticker: id,
+      market: 'KR',
+      targetWeight: target,
+      shares: 10,
+      currentPrice: 10000,
+      avgPrice: 10000,
+      previousClose: 10000);
+
+  /// 목표가 10%씩 똑같은 10종목 중 [n]개를 묶고, 그 묶음 안 비중을 연다.
+  Future<PortfolioProvider> pumpEven(WidgetTester t, int n) {
+    final pf = Portfolio(
+        id: 'p', name: 'ISA', items: [for (var i = 0; i < 10; i++) even('$i', 10)]);
+    final g = pf.createGroup('주식', [for (var i = 0; i < n; i++) '$i']);
+    return pumpPf(t, pf, TargetWeightsScreen(portfolioId: 'p', groupId: g.id));
+  }
+
   group('리밸런싱 화면 트리', () {
     for (final (size, scale) in [
       (const Size(390, 1600), 1.0),
@@ -81,7 +134,9 @@ void main() {
         expect(find.text('조정 필요'), findsOneWidget);
         expect(find.text('+11.9%p'), findsWidgets);
         expect(find.text('채권 안 최대 편차'), findsOneWidget);
-        expect(find.text('TIGER 미국채10년선물이 채권 안 목표보다 많습니다'),
+        expect(
+            find.text(
+                WordText.join('TIGER 미국채10년선물이 채권 안 목표보다 많습니다')),
             findsOneWidget);
 
         // 묶음별 비중 — 채권은 안에서 벗어나 저절로 펼쳐져 있다
@@ -104,6 +159,111 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('채권 안 비중'), findsNothing);
     });
+  });
+
+  // 「채권 안 +11.9%p」 옆에 포트의 ±5%p를 적었더니, +6%p인데 「유지」로 나오는
+  // 까닭을 알 수 없었다 — 그 숫자를 판정한 것은 채권의 ±10%p다 (2026-12-24)
+  group('편차 옆에는 그 편차를 판정한 허용 폭', () {
+    testWidgets('리밸런싱 화면 — 누르면 그 묶음 안 비중이 열린다', (t) async {
+      await pump(t, (_) => const PortfolioRebalanceScreen(portfolioId: 'p'),
+          size: const Size(390, 1600));
+      expect(find.text('채권 안 최대 편차'), findsOneWidget);
+      expect(find.text('허용 ±5%p'), findsNothing);
+      await t.tap(find.text('허용 ±10%p').first); // 머리글이 먼저, 채권 안 표가 뒤
+      await t.pumpAndSettle();
+      final opened =
+          t.widget<TargetWeightsScreen>(find.byType(TargetWeightsScreen));
+      expect(opened.groupId, isNotNull);
+      expect(find.text('채권 안 비중'), findsOneWidget);
+    });
+
+    testWidgets('리밸런싱 화면 — 묶지 않았으면 포트의 허용 폭 · 전체 목표', (t) async {
+      await pump(t, (_) => const PortfolioRebalanceScreen(portfolioId: 'p'),
+          size: const Size(390, 1600), grouped: false);
+      await t.tap(find.text('허용 ±5%p'));
+      await t.pumpAndSettle();
+      expect(
+          t
+              .widget<TargetWeightsScreen>(find.byType(TargetWeightsScreen))
+              .groupId,
+          isNull);
+    });
+
+    testWidgets('리밸런싱 탭 카드', (t) async {
+      await pumpPf(t, pensionFixture(), const Scaffold(body: RebalanceTabScreen()));
+      expect(find.text('채권 안 +11.9%p'), findsOneWidget);
+      expect(find.text('허용 ±10%p'), findsOneWidget);
+      expect(find.text('허용 ±5%p'), findsNothing);
+    });
+
+    testWidgets('리밸런싱 탭 카드 — 묶지 않았으면 포트의 허용 폭', (t) async {
+      await pumpPf(t, pensionFixture(grouped: false),
+          const Scaffold(body: RebalanceTabScreen()));
+      expect(find.text('허용 ±5%p'), findsOneWidget);
+    });
+  });
+
+  // 묶음 이름은 10자까지다. 좁은 폰 · 큰 글자에서 편차가 카드를 넘치거나
+  // 「…」 뒤로 사라졌다 — 이 카드들은 그 숫자를 보려고 있다.
+  group('묶음 이름이 가장 길어도 편차가 보인다', () {
+    // 시험용 글꼴은 숫자 · 영문 폭이 실제의 두 배 가까이다. 첫 화면은 폭을 더
+    // 줄이면 이 카드와 상관없는 로고 · 금액 줄부터 넘쳐서 390dp로 본다.
+    for (final (name, home, width, scale) in [
+      ('자산 첫 화면', const PortfolioListScreen() as Widget, 390.0, 1.0),
+      ('리밸런싱 탭', const RebalanceTabScreen() as Widget, 320.0, 1.3),
+    ]) {
+      testWidgets('$name · ${width.toInt()}dp × $scale', (t) async {
+        t.view.devicePixelRatio = 1.0;
+        t.view.physicalSize = Size(width, 1800);
+        addTearDown(t.view.resetPhysicalSize);
+        addTearDown(t.view.resetDevicePixelRatio);
+        final pf = pensionFixture()
+          ..lastUpdated = DateTime.now().millisecondsSinceEpoch;
+        for (final g in pf.groups) {
+          g.name = g.name == '채권' ? '국내외장기채권묶음형' : '해외주식성장테마주식';
+          expect(g.name.length, ItemGroup.maxNameLength);
+        }
+        final provider = PortfolioProvider();
+        await t.runAsync(() => provider.addPortfolio(pf));
+        await t.pumpWidget(MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: provider),
+            ChangeNotifierProvider(create: (_) => PnlColorNotifier()),
+            ChangeNotifierProvider(create: (_) => MainCurrencyNotifier()),
+            ChangeNotifierProvider(create: (_) => PortfolioSortNotifier()),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ko'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(body: home),
+          ),
+        ));
+        await t.pump(const Duration(milliseconds: 400));
+        await t.pump(const Duration(milliseconds: 400));
+
+        expect(t.takeException(), isNull, reason: '카드를 넘쳤다');
+        final drift = find.textContaining('+11.9%p');
+        expect(drift, findsWidgets);
+        for (final e in drift.evaluate()) {
+          final p = find
+              .descendant(
+                  of: find.byWidget(e.widget), matching: find.byType(RichText))
+              .evaluate()
+              .first
+              .renderObject! as RenderParagraph;
+          expect(p.didExceedMaxLines, isFalse, reason: '편차가 「…」로 잘렸다');
+          expect(p.size.width, greaterThan(0));
+        }
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
   });
 
   group('목표 비중 화면', () {
@@ -145,6 +305,50 @@ void main() {
       expect(target('ktb'), closeTo(20, 1e-9));
       expect(pf.weightSum, closeTo(100, 1e-9));
     });
+
+    // 비중이 같은 종목 셋을 묶으면 묶음 안 비중이 33.3333…%라 칸에는 33.33이
+    // 셋 적힌다. 적힌 숫자를 더하면 99.99% — 아무것도 안 고쳤는데 저장이 막혔다.
+    for (final n in [3, 6, 7, 9]) {
+      testWidgets('묶음 안 — 똑같은 비중 $n종목도 손대지 않은 채 저장된다', (t) async {
+        final provider = await pumpEven(t, n);
+        expect(find.text('100%'), findsOneWidget, reason: '합계');
+        expect(t.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+            isNotNull,
+            reason: '저장이 눌려야 한다');
+
+        // 허용 편차만 고쳐 저장 — 비중은 한 톨도 안 바뀐다
+        final before = [
+          for (final i in provider.getPortfolio('p')!.items) i.targetWeight
+        ];
+        await t.enterText(find.byType(TextField).last, '7');
+        await t.pump();
+        await t.tap(find.text('저장'));
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+        await t.pumpAndSettle();
+        final pf = provider.getPortfolio('p')!;
+        expect(pf.groups.single.threshold, 7);
+        for (final (i, item) in pf.items.indexed) {
+          expect(item.targetWeight, closeTo(before[i], 1e-9));
+        }
+      });
+    }
+
+    testWidgets('묶음 안 — 하나라도 고치면 보이는 숫자의 합으로 센다', (t) async {
+      await pumpEven(t, 3);
+      // 33.33 · 33.33 · 33.33 → 첫 칸을 33.3으로: 합 99.96 (원래 값이 아니라)
+      await t.enterText(find.byType(TextField).at(0), '33.3');
+      await t.pump();
+      expect(find.text('99.96%'), findsOneWidget);
+      expect(t.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+          isNull);
+
+      // 34로 고치면 100.66, 33.34로 고치면 100 — 저장된다
+      await t.enterText(find.byType(TextField).at(0), '33.34');
+      await t.pump();
+      expect(find.text('100%'), findsOneWidget);
+      expect(t.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
+          isNotNull);
+    });
   });
 
   group('종목 정리', () {
@@ -177,7 +381,57 @@ void main() {
       expect(pf.groupOf(gold)?.name, '채권');
       expect(gold.targetWeight, closeTo(10, 1e-9));
       expect(pf.groupOf(gold)!.targetWeight, closeTo(50, 1e-9));
+
+      expect(find.text('「채권」으로 옮겼어요 · 목표 비중은 그대로예요'),
+          findsOneWidget,
+          reason: '받침이 있으면 「으로」');
     });
+
+    // 시트는 원래 화면의 9/16까지만 자란다 — 묶음이 여럿이면 아래가 잘려
+    // 마지막 묶음을 누를 수 없었다.
+    for (final (size, scale) in [
+      (const Size(411, 914), 1.0),
+      (const Size(360, 640), 1.0),
+      (const Size(320, 640), 1.3),
+    ]) {
+      testWidgets(
+          '${size.width.toInt()}×${size.height.toInt()} × $scale — '
+          '묶음이 12개여도 마지막 묶음으로 옮길 수 있다', (t) async {
+        const n = 12;
+        final pf = Portfolio(id: 'p', name: 'ISA', items: [
+          for (var i = 0; i <= n; i++) even('$i', 100 / (n + 1)),
+        ]);
+        for (var i = 0; i < n; i++) {
+          pf.createGroup('묶음$i', ['$i']);
+        }
+        final provider = await pumpPf(
+            t,
+            pf,
+            OrganizeItemsScreen(
+                portfolioId: 'p', onEdit: (_, __) {}, onDelete: (_, __) {}),
+            size: size,
+            scale: scale);
+        await t.dragUntilVisible(find.text('종목$n'),
+            find.byType(CustomScrollView), const Offset(0, -150));
+        await t.pumpAndSettle();
+        await t.tap(find.text('종목$n'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('묶음으로 옮기기'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+
+        final last = find.descendant(
+            of: find.byType(BottomSheet), matching: find.text('묶음${n - 1}'));
+        await t.ensureVisible(last);
+        await t.pumpAndSettle();
+        await t.tap(last);
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
+        await t.pumpAndSettle();
+        final after = provider.getPortfolio('p')!;
+        expect(after.groupOf(after.items.firstWhere((i) => i.id == '$n'))?.name,
+            '묶음${n - 1}');
+      });
+    }
   });
 
   group('조정 제안', () {

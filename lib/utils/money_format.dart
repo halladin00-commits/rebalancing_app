@@ -59,5 +59,11 @@ String fmtRate(double ratio, {int digits = 2}) =>
 String ppUnit(bool isKo) => isKo ? '%p' : 'pp';
 
 /// 부호를 붙인 퍼센트포인트. `+30.12%p` · `−4.51pp`
-String fmtPp(double v, bool isKo, {int digits = 2}) =>
-    '${v >= 0 ? '+' : '−'}${v.abs().toStringAsFixed(digits)}${ppUnit(isKo)}';
+///
+/// 반올림해서 0이면 부호를 안 붙인다 — 조정 뒤 묶음 안 편차(한 자리)는 0에
+/// 가까운 때가 많아 「−0.0%p」가 자주 떴다.
+String fmtPp(double v, bool isKo, {int digits = 2}) {
+  final text = v.abs().toStringAsFixed(digits);
+  final sign = double.parse(text) == 0 ? '' : (v >= 0 ? '+' : '−');
+  return '$sign$text${ppUnit(isKo)}';
+}

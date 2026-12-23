@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import '../main.dart';
 import '../models/portfolio.dart';
 import '../theme/design_system.dart';
+import '../utils/josa.dart';
 import '../utils/money_format.dart';
 import '../utils/share_format.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/group_name_dialog.dart';
 import '../widgets/list_card.dart';
+import '../widgets/word_text.dart';
 
 /// 종목 정리 — 순서 바꾸기 · 묶기 (시안 2026-12-17).
 ///
@@ -73,7 +75,7 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
                 sliver: SliverToBoxAdapter(
-                  child: Text(
+                  child: WordText(
                     _isKo
                         ? '≡를 끌어 순서를 바꾸고, 종목을 골라 묶습니다.'
                         : 'Drag ≡ to reorder. Select holdings to group them.',
@@ -520,6 +522,10 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
     final target = await showModalBottomSheet<ItemGroup>(
       context: context,
       backgroundColor: context.cardBg,
+      // 시트는 원래 화면의 9/16까지만 자란다. 묶음이 대여섯이면 아래가 잘려
+      // 누를 수 없다 — 더 자라게 하고, 그래도 넘치면 밀어서 본다.
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
@@ -527,7 +533,8 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
           // 시트도 아래 네비바에 가린다
           padding: EdgeInsets.only(
               bottom: 8 + MediaQuery.paddingOf(ctx).bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Align(
@@ -548,7 +555,7 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
                     : '${pf.membersOf(g.id).length} · target ${_pct(g.targetWeight)}'),
                 onTap: () => Navigator.pop(ctx, g),
               ),
-          ]),
+          ])),
         ),
       ),
     );
@@ -558,7 +565,7 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
     if (!mounted) return;
     setState(_selected.clear);
     _toast(_isKo
-        ? '「${target.name}」로 옮겼어요 · 목표 비중은 그대로예요'
+        ? '${withJosa('「${target.name}」', Josa.euro)} 옮겼어요 · 목표 비중은 그대로예요'
         : 'Moved to "${target.name}" · target weights unchanged');
   }
 

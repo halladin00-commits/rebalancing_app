@@ -8,6 +8,7 @@ import '../models/portfolio.dart';
 import '../theme/design_system.dart';
 import '../utils/rebalancer.dart';
 import '../widgets/list_card.dart';
+import '../widgets/word_text.dart';
 
 /// 목표 비중 · 허용 편차 설정 (시안 v18c · 묶음 2026-12-17).
 ///
@@ -38,6 +39,14 @@ class _Entry {
 
 class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
   final _ctls = <String, TextEditingController>{};
+
+  /// 처음 채운 글자와 그 원래 값.
+  ///
+  /// 묶음 안 비중은 나눗셈이라 `33.3333…`인데 칸에는 `33.33`으로 적는다.
+  /// 적힌 숫자를 더하면 99.99%라 **아무것도 안 고쳤는데 저장이 막힌다** —
+  /// 비중이 같은 종목 셋을 묶으면 그랬다. 하나도 안 고쳤으면 원래 값을 쓰고,
+  /// 하나라도 고치면 모든 칸을 적힌 숫자로 센다(보이는 숫자의 합이 합계다).
+  final _initial = <String, ({String text, double value})>{};
   late final TextEditingController _thresholdCtl;
   late final List<_Entry> _entries;
   bool _ready = false;
@@ -59,7 +68,9 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
       } else {
         v = pf!.items.firstWhere((i) => i.id == e.id).targetWeight;
       }
-      _ctls[e.key] = TextEditingController(text: _trim(_round2(v)))
+      final text = _trim(_round2(v));
+      _initial[e.key] = (text: text, value: v);
+      _ctls[e.key] = TextEditingController(text: text)
         ..addListener(() => setState(() {}));
     }
     _thresholdCtl = TextEditingController(
@@ -103,11 +114,15 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
   /// 묶음 안 비중은 나눗셈으로 나와 `33.333333…`이 된다. 칸에는 둘째 자리까지.
   static double _round2(double v) => double.parse(v.toStringAsFixed(2));
 
-  double _valueOf(String key) =>
-      double.tryParse(_ctls[key]?.text.trim() ?? '') ?? 0;
+  /// 비중 칸을 하나도 안 고쳤나.
+  bool get _untouched => _ctls.entries
+      .every((e) => e.value.text.trim() == _initial[e.key]!.text);
 
-  double get _sum => _ctls.values
-      .fold(0.0, (s, c) => s + (double.tryParse(c.text.trim()) ?? 0));
+  double _valueOf(String key) => _untouched
+      ? _initial[key]?.value ?? 0
+      : double.tryParse(_ctls[key]?.text.trim() ?? '') ?? 0;
+
+  double get _sum => _ctls.keys.fold(0.0, (s, k) => s + _valueOf(k));
 
   /// 칸마다 지금 비중 — 포트 전체면 포트 대비, 묶음 안이면 묶음 안 비중.
   /// 시세를 못 받았으면 비어 있다.
@@ -205,7 +220,7 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
 
   Widget _note(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Text(text,
+        child: WordText(text,
             style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
@@ -530,7 +545,7 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
         Expanded(
-          child: Text(l10n.rebalancingThresholdHint,
+          child: WordText(l10n.rebalancingThresholdHint,
               style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
