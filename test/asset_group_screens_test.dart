@@ -12,6 +12,7 @@ import 'package:rebalancing_app/screens/item_form_screen.dart';
 import 'package:rebalancing_app/services/holdings_scan.dart';
 import 'package:rebalancing_app/services/stock_search_service.dart';
 import 'package:rebalancing_app/screens/organize_items_screen.dart';
+import 'package:rebalancing_app/screens/portfolio_detail_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_graph_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_list_screen.dart';
 import 'package:rebalancing_app/screens/portfolio_rebalance_screen.dart';
@@ -100,6 +101,11 @@ void main() {
     await t.pumpAndSettle();
     return provider;
   }
+
+  /// 두 줄까지 쓰는 종목 이름 — 글자 사이에 이음 문자가 들어가서 `find.text`로는
+  /// 못 찾는다.
+  Finder named(String name) => find
+      .byWidgetPredicate((w) => w is WordText && w.text == name, description: name);
 
   PortfolioItem even(String id, double target) => PortfolioItem(
       id: id,
@@ -206,6 +212,53 @@ void main() {
   // 묶음 이름은 10자까지다. 좁은 폰 · 큰 글자에서 편차가 카드를 넘치거나
   // 「…」 뒤로 사라졌다 — 이 카드들은 그 숫자를 보려고 있다.
   group('묶음 이름이 가장 길어도 편차가 보인다', () {
+    Future<void> pumpTab(WidgetTester t, Portfolio pf, Widget home,
+        double width, double scale) async {
+      t.view.devicePixelRatio = 1.0;
+      t.view.physicalSize = Size(width, 1800);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      pf.lastUpdated = DateTime.now().millisecondsSinceEpoch;
+      final provider = PortfolioProvider();
+      await t.runAsync(() => provider.addPortfolio(pf));
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: provider),
+          ChangeNotifierProvider(create: (_) => PnlColorNotifier()),
+          ChangeNotifierProvider(create: (_) => MainCurrencyNotifier()),
+          ChangeNotifierProvider(create: (_) => PortfolioSortNotifier()),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ko'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(body: home),
+        ),
+      ));
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(milliseconds: 400));
+    }
+
+    /// 화면에서 찾은 글이 모두 「…」 없이 다 보이는지.
+    void expectWhole(WidgetTester t, Finder f, String reason) {
+      expect(f, findsWidgets);
+      for (final e in f.evaluate()) {
+        final p = find
+            .descendant(
+                of: find.byWidget(e.widget), matching: find.byType(RichText))
+            .evaluate()
+            .first
+            .renderObject! as RenderParagraph;
+        expect(p.didExceedMaxLines, isFalse, reason: reason);
+        expect(p.size.width, greaterThan(0));
+      }
+    }
+
     // 시험용 글꼴은 숫자 · 영문 폭이 실제의 두 배 가까이다. 첫 화면은 폭을 더
     // 줄이면 이 카드와 상관없는 로고 · 금액 줄부터 넘쳐서 390dp로 본다.
     for (final (name, home, width, scale) in [
@@ -213,57 +266,53 @@ void main() {
       ('리밸런싱 탭', const RebalanceTabScreen() as Widget, 320.0, 1.3),
     ]) {
       testWidgets('$name · ${width.toInt()}dp × $scale', (t) async {
-        t.view.devicePixelRatio = 1.0;
-        t.view.physicalSize = Size(width, 1800);
-        addTearDown(t.view.resetPhysicalSize);
-        addTearDown(t.view.resetDevicePixelRatio);
-        final pf = pensionFixture()
-          ..lastUpdated = DateTime.now().millisecondsSinceEpoch;
+        final pf = pensionFixture();
         for (final g in pf.groups) {
           g.name = g.name == '채권' ? '국내외장기채권묶음형' : '해외주식성장테마주식';
           expect(g.name.length, ItemGroup.maxNameLength);
         }
-        final provider = PortfolioProvider();
-        await t.runAsync(() => provider.addPortfolio(pf));
-        await t.pumpWidget(MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: provider),
-            ChangeNotifierProvider(create: (_) => PnlColorNotifier()),
-            ChangeNotifierProvider(create: (_) => MainCurrencyNotifier()),
-            ChangeNotifierProvider(create: (_) => PortfolioSortNotifier()),
-          ],
-          child: MaterialApp(
-            locale: const Locale('ko'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
-              child: child!,
-            ),
-            home: Scaffold(body: home),
-          ),
-        ));
-        await t.pump(const Duration(milliseconds: 400));
-        await t.pump(const Duration(milliseconds: 400));
+        await pumpTab(t, pf, home, width, scale);
 
         expect(t.takeException(), isNull, reason: '카드를 넘쳤다');
-        final drift = find.textContaining('+11.9%p');
-        expect(drift, findsWidgets);
-        for (final e in drift.evaluate()) {
-          final p = find
-              .descendant(
-                  of: find.byWidget(e.widget), matching: find.byType(RichText))
-              .evaluate()
-              .first
-              .renderObject! as RenderParagraph;
-          expect(p.didExceedMaxLines, isFalse, reason: '편차가 「…」로 잘렸다');
-          expect(p.size.width, greaterThan(0));
-        }
+        expectWhole(
+            t, find.textContaining('+11.9%p'), '편차가 「…」로 잘렸다');
         await t.pumpWidget(const SizedBox());
         await t.pump(const Duration(seconds: 1));
       });
     }
+
+    // 360dp · 1.15배 폰에서 「1종목 · 채권 …  +11.9%p」로 앞이 잘렸다 — 조금
+    // 모자란 것은 글자를 줄여서 다 보인다 (2026-12-24)
+    testWidgets('보통 이름이면 앞의 「1종목 · 채권 안」도 다 보인다', (t) async {
+      await pumpTab(
+          t, pensionFixture(), const PortfolioListScreen(), 430, 1.0);
+      expect(t.takeException(), isNull);
+      expectWhole(t, find.text('1종목 · 채권 안'), '앞이 「…」로 잘렸다');
+      expectWhole(t, find.textContaining('+11.9%p'), '편차가 잘렸다');
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    });
+  });
+
+  // 들여 쓴 줄은 이름 칸이 좁아 「TIGER 미…」가 됐다 — TIGER가 여럿이면 어느
+  // ETF인지 알 수 없다 (2026-12-24)
+  testWidgets('포트 화면 — 묶음 안 종목 이름이 잘리지 않는다', (t) async {
+    await pumpPf(t, pensionFixture(),
+        const PortfolioDetailScreen(portfolioId: 'p'),
+        // 시험용 글꼴은 금액 폭이 실제의 두 배 가까이라, 실제 360dp 폰의
+        // 이름 칸만큼 남는 폭이다 — 한 줄로는 안 들어가고 두 줄이면 들어간다
+        size: const Size(480, 1800));
+    t.takeException();
+    await t.tap(find.text('채권'));
+    await t.pumpAndSettle();
+    t.takeException();
+    for (final name in ['TIGER 미국채10년선물', 'KOSEF 국고채10년', 'ACE KRX금현물']) {
+      final p = t.renderObject<RenderParagraph>(find.descendant(
+          of: named(name), matching: find.byType(RichText)));
+      expect(p.didExceedMaxLines, isFalse, reason: name);
+    }
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
   });
 
   group('목표 비중 화면', () {
@@ -273,8 +322,8 @@ void main() {
       expect(t.takeException(), isNull);
       expect(find.text('주식 · 2종목'), findsOneWidget);
       expect(find.text('채권 · 3종목'), findsOneWidget);
-      expect(find.text('ACE KRX금현물'), findsOneWidget);
-      expect(find.text('TIGER 미국채10년선물'), findsNothing,
+      expect(named('ACE KRX금현물'), findsOneWidget);
+      expect(named('TIGER 미국채10년선물'), findsNothing,
           reason: '묶음 안 종목은 묶음 화면에서 고친다');
       expect(find.text('100%'), findsOneWidget);
     });
@@ -363,7 +412,7 @@ void main() {
       expect(find.text('묶지 않음 · 1종목'), findsOneWidget);
       expect(find.text('새 묶음 만들기'), findsNothing);
 
-      await t.tap(find.text('ACE KRX금현물'));
+      await t.tap(named('ACE KRX금현물'));
       await t.pumpAndSettle();
       expect(find.text('1종목 선택'), findsOneWidget);
       expect(find.text('새 묶음 만들기'), findsOneWidget);
@@ -385,6 +434,19 @@ void main() {
       expect(find.text('「채권」으로 옮겼어요 · 목표 비중은 그대로예요'),
           findsOneWidget,
           reason: '받침이 있으면 「으로」');
+    });
+
+    testWidgets('이름이 길면 두 줄로 다 보인다', (t) async {
+      await pump(
+          t,
+          (_) => OrganizeItemsScreen(
+              portfolioId: 'p', onEdit: (_, __) {}, onDelete: (_, __) {}),
+          size: const Size(360, 1600));
+      expect(t.takeException(), isNull);
+      final p = t.renderObject<RenderParagraph>(find.descendant(
+          of: named('TIGER 미국채10년선물'), matching: find.byType(RichText)));
+      expect(p.didExceedMaxLines, isFalse);
+      expect(p.size.height, greaterThan(20), reason: '한 줄에 다 들어가면 시험이 못 잡는다');
     });
 
     // 시트는 원래 화면의 9/16까지만 자란다 — 묶음이 여럿이면 아래가 잘려
@@ -411,10 +473,10 @@ void main() {
                 portfolioId: 'p', onEdit: (_, __) {}, onDelete: (_, __) {}),
             size: size,
             scale: scale);
-        await t.dragUntilVisible(find.text('종목$n'),
+        await t.dragUntilVisible(named('종목$n'),
             find.byType(CustomScrollView), const Offset(0, -150));
         await t.pumpAndSettle();
-        await t.tap(find.text('종목$n'));
+        await t.tap(named('종목$n'));
         await t.pumpAndSettle();
         await t.tap(find.text('묶음으로 옮기기'));
         await t.pumpAndSettle();
@@ -471,12 +533,12 @@ void main() {
 
         // 순서 — 묶음(주식 · 채권) 다음 묶지 않은 금
         final y = [
-          '주식 · 2건 · 52.46% → 49.97%',
-          'TIGER 미국S&P500',
-          '채권 · 3건 · 37.84% → 40.01%',
-          'TIGER 미국채10년선물',
-          'ACE KRX금현물',
-        ].map((s) => t.getTopLeft(find.text(s)).dy).toList();
+          find.text('주식 · 2건 · 52.46% → 49.97%'),
+          named('TIGER 미국S&P500'),
+          find.text('채권 · 3건 · 37.84% → 40.01%'),
+          named('TIGER 미국채10년선물'),
+          named('ACE KRX금현물'),
+        ].map((f) => t.getTopLeft(f).dy).toList();
         for (var i = 1; i < y.length; i++) {
           expect(y[i], greaterThan(y[i - 1]), reason: '$i번째 줄 순서');
         }
@@ -508,7 +570,7 @@ void main() {
       await t.tap(find.bySemanticsLabel('주식 묶음 전체'));
       await t.pumpAndSettle();
       final goldRow = find
-          .ancestor(of: find.text('ACE KRX금현물'), matching: find.byType(Container))
+          .ancestor(of: named('ACE KRX금현물'), matching: find.byType(Container))
           .first;
       await t.tap(find.descendant(
           of: goldRow, matching: find.byIcon(Icons.check_circle)));
@@ -542,7 +604,7 @@ void main() {
 
       // 하나 빼도 「뺀 몫」 고르기가 묶음 판정으로 돈다
       final goldRow = find
-          .ancestor(of: find.text('ACE KRX금현물'), matching: find.byType(Container))
+          .ancestor(of: named('ACE KRX금현물'), matching: find.byType(Container))
           .first;
       await t.tap(find.descendant(
           of: goldRow, matching: find.byIcon(Icons.check_circle)));

@@ -540,9 +540,7 @@ class _RebalanceTabScreenState extends State<RebalanceTabScreen> {
                     runSpacing: 5,
                     children: [
                       Text(
-                        isKo
-                            ? '${pf.items.length}종목 · ${lastRebalancedLabel(context, pf)}'
-                            : '${pf.items.length} holdings · ${lastRebalancedLabel(context, pf)}',
+                        '${fmtHoldings(pf.items.length, isKo)} · ${lastRebalancedLabel(context, pf)}',
                         style: TextStyle(
                             fontSize: DS.body,
                             fontWeight: FontWeight.w500,

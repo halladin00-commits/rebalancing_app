@@ -58,6 +58,10 @@ String fmtRate(double ratio, {int digits = 2}) =>
 /// **같은 단위를 두 표기로 쓰면 사용자는 다른 것으로 읽는다.**
 String ppUnit(bool isKo) => isKo ? '%p' : 'pp';
 
+/// 종목 수. `3종목` · `1 holding` · `3 holdings`
+String fmtHoldings(int n, bool isKo) =>
+    isKo ? '$n종목' : '$n ${n == 1 ? 'holding' : 'holdings'}';
+
 /// 부호를 붙인 퍼센트포인트. `+30.12%p` · `−4.51pp`
 ///
 /// 반올림해서 0이면 부호를 안 붙인다 — 조정 뒤 묶음 안 편차(한 자리)는 0에

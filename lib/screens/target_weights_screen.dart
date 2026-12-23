@@ -448,14 +448,19 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
     final name = e.isGroup
         ? pf.groupById(e.id)!.name
         : pf.items.firstWhere((i) => i.id == e.id).displayName(context);
+    final nameStyle = TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        color: context.textPrimary);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text.rich(
-                TextSpan(text: name, children: [
-                  if (e.isGroup)
+            if (e.isGroup)
+              Text.rich(
+                  TextSpan(text: name, children: [
                     TextSpan(
                       text: _isKo ? ' · ${e.count}종목' : ' · ${e.count}',
                       style: TextStyle(
@@ -463,14 +468,12 @@ class _TargetWeightsScreenState extends State<TargetWeightsScreen> {
                           fontWeight: FontWeight.w500,
                           color: context.textTertiary),
                     ),
-                ]),
-                style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                    color: context.textPrimary),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis),
+                  ]),
+                  style: nameStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis)
+            else
+              WordText(name, maxLines: 2, style: nameStyle),
             if (group != null) ...[
               const SizedBox(height: 3),
               // 묶음 안 칸은 **포트 전체에서 얼마인지**가 안 보이면 감이

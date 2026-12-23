@@ -34,6 +34,14 @@ void main() {
     });
   });
 
+  test('종목 수 — 영어는 하나일 때 「1 holding」', () {
+    expect(fmtHoldings(1, true), '1종목');
+    expect(fmtHoldings(3, true), '3종목');
+    expect(fmtHoldings(1, false), '1 holding');
+    expect(fmtHoldings(3, false), '3 holdings');
+    expect(fmtHoldings(0, false), '0 holdings');
+  });
+
   group('퍼센트포인트', () {
     test('부호를 붙인다', () {
       expect(fmtPp(11.87, true, digits: 1), '+11.9%p');

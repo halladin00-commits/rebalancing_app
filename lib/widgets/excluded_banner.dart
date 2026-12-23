@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../main.dart';
 import '../models/portfolio.dart';
 import '../theme/design_system.dart';
+import 'word_text.dart';
 
 /// 결산 제외 띠 (시안 v22a).
 ///
@@ -35,13 +36,13 @@ class HistoryHintBanner extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l10n.historyHintTitle,
+            WordText(l10n.historyHintTitle,
                 style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                     color: context.warningText)),
             const SizedBox(height: 2),
-            Text(l10n.historyHintBody,
+            WordText(l10n.historyHintBody,
                 style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -85,7 +86,7 @@ class ExcludedBanner extends StatelessWidget {
         Icon(Icons.error_outline, size: 16, color: context.warningText),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(
+          child: WordText(
             l10n.excludedFromSettlement(items.length, amountText),
             style: TextStyle(
                 fontSize: 11.5,
@@ -152,7 +153,7 @@ Future<void> showExcludedSheet(
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(l10n.excludedSheetBody,
+            child: WordText(l10n.excludedSheetBody,
                 style: TextStyle(
                     fontSize: 12.5,
                     height: 1.6,

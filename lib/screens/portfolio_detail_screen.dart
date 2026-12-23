@@ -1152,7 +1152,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
         titleSize: 14.5,
         subtitle: Text(
           [
-            isKo ? '${members.length}종목' : '${members.length} holdings',
+            fmtHoldings(members.length, isKo),
             if (weight != null)
               isKo
                   ? '비중 ${weight.toStringAsFixed(2)}%'
@@ -1228,15 +1228,21 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
       ),
       title: item.displayName(context),
       titleSize: 14.5,
+      wrapTitle: true,
       // 시안은 `가격 · 수량` 순서 — 곱셈 기호가 아니라 점 구분자다
       subtitle: item.isCash
           ? null
-          : Text(
-              '${fmtPrice(item.currentPrice, item.market)} · ${context.l10n.sharesCount(item.shares, formatShares(item.shares))}',
-              style: TextStyle(
-                  fontSize: DS.body,
-                  fontWeight: FontWeight.w600,
-                  color: context.textSecondary),
+          // 「538 / 주」로 갈라지지 않게 — 안 들어가면 줄인다
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '${fmtPrice(item.currentPrice, item.market)} · ${context.l10n.sharesCount(item.shares, formatShares(item.shares))}',
+                style: TextStyle(
+                    fontSize: DS.body,
+                    fontWeight: FontWeight.w600,
+                    color: context.textSecondary),
+              ),
             ),
       amount: fmtMoney(value, pf.currency),
       dayText: dayText,

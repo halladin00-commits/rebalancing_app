@@ -741,11 +741,11 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
       }
     }
     // 묶음 줄이 섞이면 「종목」으로 셀 수 없다
-    final countText = isKo
-        ? '$worstCount${worstHasGroupLine ? '개' : '종목'}'
-        : '$worstCount ${worstHasGroupLine ? 'items' : 'holdings'}';
+    final countText = worstHasGroupLine
+        ? (isKo ? '$worstCount개' : '$worstCount item${worstCount == 1 ? '' : 's'}')
+        : fmtHoldings(worstCount, isKo);
     final inner = worstCheck?.scope == DriftScope.inner;
-    // 「채권 안」 · 「최대」와 숫자를 나눈다 — 자리가 모자라면 앞이 줄고
+    // 「채권 안」 · 「최대」와 숫자를 나눈다 — 그래도 자리가 모자라면 앞이 줄고
     // **숫자는 끝까지 보인다.** 한 줄로 두면 「1종목 · 채권 안 …」이 됐다.
     final whereText = worstCheck == null
         ? ''
@@ -872,6 +872,8 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
     required Color titleFg,
     required Color bodyFg,
   }) {
+    // 카드 안쪽 폭 — 두 카드가 화면을 반씩 나눈다 (가장자리 16×2 · 사이 9 · 안 12×2)
+    final inner = (MediaQuery.sizeOf(context).width - 41) / 2 - 24;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(DS.tileRadius),
@@ -910,32 +912,34 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
             const SizedBox(height: 3),
-            Row(children: [
-              Flexible(
-                child: Text(sub,
-                    style: TextStyle(
-                        fontSize: DS.body,
-                        fontWeight: FontWeight.w500,
-                        color: bodyFg),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-              ),
-              // 숫자가 폭을 넘으면 자르지 않고 줄인다. 100은 320dp 폰의 카드
-              // 안쪽(111) 언저리다 — 두 카드의 높이를 맞추는 IntrinsicHeight
-              // 안이라 LayoutBuilder로는 폭을 잴 수 없다.
-              if (subValue != null)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 100),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(' $subValue',
+            // 줄이 카드보다 조금 길면 자르지 않고 글자를 줄인다(0.8배까지) —
+            // 360dp · 1.15배에서 「1종목 · 채권 …」로 잘렸다. 그보다 길면(긴
+            // 묶음 이름) 앞을 「…」로 줄이고 숫자는 끝까지 둔다. 두 카드의 높이를
+            // 맞추는 IntrinsicHeight 안이라 LayoutBuilder로는 폭을 못 잰다.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: inner / 0.8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(
+                    child: Text(sub,
+                        style: TextStyle(
+                            fontSize: DS.body,
+                            fontWeight: FontWeight.w500,
+                            color: bodyFg),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+                  if (subValue != null)
+                    Text(' $subValue',
                         style: TextStyle(
                             fontSize: DS.body,
                             fontWeight: FontWeight.w500,
                             color: bodyFg)),
-                  ),
-                ),
-            ]),
+                ]),
+              ),
+            ),
           ],
         ),
       ),

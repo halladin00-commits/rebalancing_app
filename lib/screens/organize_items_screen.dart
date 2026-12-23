@@ -272,9 +272,8 @@ class _OrganizeItemsScreenState extends State<OrganizeItemsScreen> {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(item.displayName(context),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        child: WordText(item.displayName(context),
+                            maxLines: 2,
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,

@@ -700,9 +700,7 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
         Expanded(
           child: _lineBody(context, pf,
               name: group.name,
-              count: isKo
-                  ? '${members.length}종목'
-                  : '${members.length} holdings',
+              count: fmtHoldings(members.length, isKo),
               chip: insideOut ? _insideChip(context, isKo) : null,
               drift: g.drift,
               current: g.currentWeight,
@@ -913,6 +911,11 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
     // 말하게 된다. 게다가 초과는 **팔 것**이라 초록으로 칠하면 신호가 거꾸로다.
     final driftColor = exceeds ? context.warningText : context.textTertiary;
     final isKo = Localizations.localeOf(context).languageCode == 'ko';
+    final nameStyle = TextStyle(
+        fontSize: small ? 13.5 : DS.rowName,
+        fontWeight: small ? FontWeight.w600 : FontWeight.w700,
+        letterSpacing: -0.2,
+        color: context.textPrimary);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -927,9 +930,11 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
                 runSpacing: 3,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text.rich(
-                    TextSpan(text: name, children: [
-                      if (count != null)
+                  if (count == null)
+                    WordText(name, style: nameStyle, maxLines: 2)
+                  else
+                    Text.rich(
+                      TextSpan(text: name, children: [
                         TextSpan(
                           text: ' · $count',
                           style: TextStyle(
@@ -937,15 +942,11 @@ class _PortfolioRebalanceScreenState extends State<PortfolioRebalanceScreen> {
                               fontWeight: FontWeight.w500,
                               color: context.textTertiary),
                         ),
-                    ]),
-                    style: TextStyle(
-                        fontSize: small ? 13.5 : DS.rowName,
-                        fontWeight: small ? FontWeight.w600 : FontWeight.w700,
-                        letterSpacing: -0.2,
-                        color: context.textPrimary),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
+                      ]),
+                      style: nameStyle,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                    ),
                   if (chip != null) chip,
                 ],
               ),

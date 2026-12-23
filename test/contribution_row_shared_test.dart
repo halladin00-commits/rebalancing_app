@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rebalancing_app/widgets/contribution_row.dart';
+import 'package:rebalancing_app/widgets/word_text.dart';
 
 /// 기여 한 줄은 **화면과 캡처가 같은 위젯**을 써야 한다.
 ///
@@ -91,6 +93,14 @@ void main() {
       // 막대는 색 칸 두 개(찬 쪽 + 트랙)로 그린다
       final boxes = tester.widgetList<ColoredBox>(find.byType(ColoredBox));
       expect(boxes.length, greaterThanOrEqualTo(2), reason: '기여도 막대가 없다');
+    });
+
+    // 묶음 안 종목은 들여 쓰여 「TIGER 미국채…」로 잘렸다 (2026-12-24)
+    testWidgets('이름이 길면 두 줄로 다 보인다', (tester) async {
+      await tester.pumpWidget(host(tappable: false));
+      final p = tester.renderObject<RenderParagraph>(find.descendant(
+          of: find.byType(WordText), matching: find.byType(RichText)));
+      expect(p.didExceedMaxLines, isFalse);
     });
 
     testWidgets('근거 줄과 금액·수익률이 들어 있다', (tester) async {

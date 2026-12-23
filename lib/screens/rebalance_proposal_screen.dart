@@ -464,18 +464,25 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     if (!pf.hasGroups) {
       return [
         for (final r in shown)
-          _buildTradeBlock(context, pf, r, baseDeltas, tappable: tappable),
+          _buildTradeBlock(context, pf, r, baseDeltas,
+              tappable: tappable, last: r.id == shown.last.id),
       ];
     }
     final byId = {for (final r in rb.results) r.id: r};
     final shownIds = {for (final r in shown) r.id};
+    // 화면 순서로 맨 끝에 오는 종목 — 그 줄 아래에는 선을 긋지 않는다
+    final lastId = [
+      for (final node in pf.tree)
+        for (final m in node.isGroup ? node.members : [node.item!])
+          if (shownIds.contains(m.id) && byId[m.id] != null) m.id,
+    ].lastOrNull;
     final out = <Widget>[];
     for (final node in pf.tree) {
       if (!node.isGroup) {
         final r = byId[node.item!.id];
         if (r != null && shownIds.contains(r.id)) {
           out.add(_buildTradeBlock(context, pf, r, baseDeltas,
-              tappable: tappable));
+              tappable: tappable, last: r.id == lastId));
         }
         continue;
       }
@@ -493,7 +500,10 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
           now: now, after: after, tappable: tappable));
       for (final r in rows) {
         out.add(_buildTradeBlock(context, pf, r, baseDeltas,
-            tappable: tappable, groupNow: now, groupAfter: after));
+            tappable: tappable,
+            groupNow: now,
+            groupAfter: after,
+            last: r.id == lastId));
       }
     }
     return out;
@@ -1033,9 +1043,15 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
   ///
   /// `tappable: false`면 캡처용이다. 끄고 켜는 동그라미를 빼는 것 말고는
   /// 화면과 같다 — 그림에서는 못 누르니 있으면 거짓말이 된다.
+  ///
+  /// `last`면 아래 선을 긋지 않는다 — 그림의 카드는 테두리가 있어서 선이
+  /// 두 겹으로 겹쳤다.
   Widget _buildTradeBlock(BuildContext context, Portfolio pf,
       RebalanceItemResult r, Map<String, double>? baseDeltas,
-      {bool tappable = true, double? groupNow, double? groupAfter}) {
+      {bool tappable = true,
+      double? groupNow,
+      double? groupAfter,
+      bool last = false}) {
     final pnlColors = context.watch<PnlColorNotifier>();
     final l10n = context.l10n;
     final item = pf.items.firstWhere((i) => i.id == r.id);
@@ -1073,7 +1089,9 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
       // 배지가 카드 모서리에 붙지 않게 좌우를 띄운다
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: context.dividerColor)),
+        border: last
+            ? null
+            : Border(bottom: BorderSide(color: context.dividerColor)),
       ),
       child: Row(children: [
         Container(
@@ -1100,13 +1118,14 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(
-                child: Text(item.name,
+                // 주문할 종목이다 — 「TIGER 미…」로 잘리면 다른 것을 산다
+                child: WordText(item.name,
                     style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.2,
                         color: off ? context.textTertiary : context.textPrimary),
-                    overflow: TextOverflow.ellipsis),
+                    maxLines: 2),
               ),
               if (changed) ...[
                 const SizedBox(width: 6),

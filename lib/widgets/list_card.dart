@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../main.dart';
 import '../theme/design_system.dart';
+import 'word_text.dart';
 
 /// 시안의 목록 카드 · 행 문법.
 ///
@@ -61,6 +62,10 @@ class ListRow extends StatelessWidget {
 
   /// 이름 크기. 포트 행은 15.5, 종목 행은 14.5.
   final double titleSize;
+
+  /// 이름을 두 줄까지 쓴다 — 글자가 크거나 묶음 안이라 들여 쓴 줄에서
+  /// 「TIGER 미…」로 잘리면 어느 ETF인지 알 수 없다. 짧으면 한 줄 그대로다.
+  final bool wrapTitle;
   final Widget? subtitle;
   final String amount;
   final String? dayText;
@@ -75,6 +80,7 @@ class ListRow extends StatelessWidget {
     this.leading,
     required this.title,
     this.titleSize = 15.5,
+    this.wrapTitle = false,
     this.subtitle,
     required this.amount,
     this.dayText,
@@ -87,16 +93,15 @@ class ListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleWidget = Text(
-      title,
-      style: TextStyle(
-        fontSize: titleSize,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
-        color: context.textPrimary,
-      ),
-      overflow: TextOverflow.ellipsis,
+    final titleStyle = TextStyle(
+      fontSize: titleSize,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.2,
+      color: context.textPrimary,
     );
+    final titleWidget = wrapTitle
+        ? WordText(title, style: titleStyle, maxLines: 2)
+        : Text(title, style: titleStyle, overflow: TextOverflow.ellipsis);
 
     return InkWell(
       onTap: onTap,

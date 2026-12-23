@@ -374,7 +374,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                         ? '${d.group!.name} 안 비중'
                         : 'Within ${d.group!.name}')
                     : (isKo ? '비중' : 'Weight'),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: DS.rowName,

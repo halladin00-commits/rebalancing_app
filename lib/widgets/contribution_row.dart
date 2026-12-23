@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../main.dart';
 import '../theme/design_system.dart';
 import '../utils/money_format.dart';
+import 'word_text.dart';
 
 /// 기여 한 줄 — **화면과 캡처가 같이 쓴다.**
 ///
@@ -130,14 +131,15 @@ class ContributionRow extends StatelessWidget {
                 const SizedBox(width: 4),
               ],
               Expanded(
-                child: Text(
+                // 묶음 안 종목은 들여 쓰여 이름 자리가 더 좁다 — 두 줄까지 쓴다
+                child: WordText(
                   name,
+                  maxLines: 2,
                   style: TextStyle(
                       fontSize: DS.rowName,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.2,
                       color: context.textPrimary),
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 8),
