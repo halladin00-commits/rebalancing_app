@@ -114,6 +114,36 @@ void main() {
     expect(find.text('빼는 돈'), findsNothing);
   });
 
+  // 달러 종목의 매수 대금은 환율을 곱해 원화로 센다 — 1주 $600 × 1,400원.
+  testWidgets('달러 종목이 섞이면 — 매수 대금 · 남는 돈이 환율을 곱한 원화다', (t) async {
+    final pf = Portfolio(
+      id: 'p',
+      name: '해외',
+      exchangeRate: 1400,
+      exchangeAuto: false,
+      rebalancingThreshold: 5,
+      additionalInvestment: 5000000,
+      items: [
+        PortfolioItem(id: 'spy', name: 'SPY', ticker: 'SPY', market: 'US',
+            targetWeight: 60, shares: 10, currentPrice: 600, avgPrice: 600),
+        PortfolioItem(id: 'k200', name: 'KODEX 200', ticker: '069500',
+            market: 'KR', targetWeight: 40, shares: 100, currentPrice: 46150,
+            avgPrice: 46150),
+      ],
+    );
+    final rb = Rebalancer.calculate(pf)!;
+    expect({for (final r in rb.results) r.id: r.delta}, {'spy': 2, 'k200': 57});
+    await pump(t, pf);
+    expect(t.takeException(), isNull);
+    // 2 × 600 × 1,400 + 57 × 46,150 = 1,680,000 + 2,630,550
+    expect(find.text('+₩5,000,000'), findsOneWidget);
+    expect(find.text('매수 대금 2건'), findsOneWidget);
+    expect(find.text('−₩4,310,550'), findsOneWidget);
+    expect(find.text('남는 돈'), findsOneWidget);
+    expect(find.text('₩689,450'), findsOneWidget);
+    expect(find.text('더 필요'), findsNothing);
+  });
+
   // ── 예수금 종목에 든 돈으로 살 때 ──
 
   /// 주식 50 · 국고채 30 · 금 10 · 예수금 10. 예수금은 [cash]원.

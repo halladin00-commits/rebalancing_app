@@ -11,6 +11,7 @@ import '../services/review_service.dart';
 import '../theme/design_system.dart';
 import '../utils/money_format.dart';
 import '../utils/share_format.dart';
+import '../widgets/word_text.dart';
 
 /// 조정 제안을 거래 내역으로 한 번에 기록하는 화면 (시안 v20c).
 ///
@@ -261,13 +262,14 @@ class _BulkTransactionScreenState extends State<BulkTransactionScreen> {
           _sideToggle(r.id, isBuy),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(item.displayName(context),
+            // 어느 종목 값을 적는지 모르면 안 된다 — 두 줄까지 쓴다
+            child: WordText(item.displayName(context),
+                maxLines: 2,
                 style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
-                    color: context.textPrimary),
-                overflow: TextOverflow.ellipsis),
+                    color: context.textPrimary)),
           ),
           const SizedBox(width: 8),
           Text(fmtMoney(_amount(r), widget.pf.currency),

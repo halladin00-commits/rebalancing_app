@@ -10,6 +10,7 @@ import '../services/ad_service.dart';
 import '../widgets/bottom_banner_ad.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/list_card.dart';
+import '../widgets/word_text.dart';
 import 'transaction_form_screen.dart';
 import '../utils/date_label.dart';
 
@@ -490,13 +491,13 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.item.displayName(context),
+                WordText(e.item.displayName(context),
+                    maxLines: 2,
                     style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.2,
-                        color: context.textPrimary),
-                    overflow: TextOverflow.ellipsis),
+                        color: context.textPrimary)),
                 const SizedBox(height: 3),
                 Text(
                   '${fmtMonthDay(d, dateLang(context))}'

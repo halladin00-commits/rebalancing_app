@@ -264,6 +264,77 @@ void main() {
     });
   });
 
+  // 시안 예시(연금저축)는 원화 · 국내 종목뿐이다. 달러 종목은 환율을 곱해서,
+  // 비중에 넣은 예수금은 분모에 함께 세는지 따로 본다 (2026-12-24).
+  group('달러 종목 · 환율 · 예수금이 섞인 포트', () {
+    // 원화로: SPY 840만 · KODEX 461.5만 · TLT 504만 · 국고채 222.5만 ·
+    // 금 108.05만 · 예수금 150만 = 2,286.05만
+    Portfolio mixed({String currency = 'KRW', double add = 0}) {
+      final usd = currency == 'USD';
+      PortfolioItem i(String id, String m, double target, double sh, double px) =>
+          PortfolioItem(id: id, name: id, ticker: id, market: m,
+              targetWeight: target, shares: sh, currentPrice: px);
+      final pf = Portfolio(
+        id: 'm',
+        name: '섞인 포트',
+        currency: currency,
+        exchangeRate: 1400,
+        exchangeAuto: false,
+        fractionalEnabled: true, // 한 주 단위로 깎이지 않게 — 비중만 본다
+        rebalancingThreshold: 5,
+        additionalInvestment: usd ? add / 1400 : add,
+        items: [
+          i('spy', 'US', 30, 10, 600),
+          i('k200', 'KR', 20, 100, 46150),
+          i('tlt', 'US', 20, 40, 90),
+          i('ktb', 'KR', 10, 20, 111250),
+          i('gold', 'KR', 10, 50, 21610),
+          PortfolioItem(id: 'cash', name: '예수금', isCash: true,
+              targetWeight: 10, shares: usd ? 1500000 / 1400 : 1500000),
+        ],
+      );
+      pf.createGroup('주식', ['spy', 'k200']);
+      pf.createGroup('채권', ['tlt', 'ktb']);
+      return pf;
+    }
+
+    for (final currency in ['KRW', 'USD']) {
+      test('$currency 기준 — 묶음 비중은 예수금까지 넣은 총액에서 잰다', () {
+        final pf = mixed(currency: currency);
+        final c = {for (final x in Rebalancer.checks(pf)) x.key: x};
+        final stock = pf.groups[0], bond = pf.groups[1];
+        const total = 22860500.0;
+        expect(c['group:${stock.id}']!.currentWeight,
+            closeTo((8400000 + 4615000) / total * 100, 1e-6)); // 56.93%
+        expect(c['group:${bond.id}']!.currentWeight,
+            closeTo((5040000 + 2225000) / total * 100, 1e-6)); // 31.78%
+        // 묶음 안 비중은 예수금과 상관없다
+        expect(c['spy']!.currentWeight,
+            closeTo(8400000 / 13015000 * 100, 1e-6)); // 64.54%
+        expect(c['spy']!.targetWeight, closeTo(60, 1e-9));
+        expect(c['ktb']!.currentWeight,
+            closeTo(2225000 / 7265000 * 100, 1e-6)); // 30.63%
+        // 묶지 않은 것 — 금과 예수금
+        expect(c['cash']!.currentWeight,
+            closeTo(1500000 / total * 100, 1e-6)); // 6.56%
+      });
+
+      for (final add in [0.0, 5000000.0]) {
+        test('$currency 기준 · 추가 입금 ₩${add.round()} — 조정하면 묶음 · 묶음 안 '
+            '모두 목표에 앉는다', () {
+          final pf = mixed(currency: currency, add: add);
+          final rb = Rebalancer.calculate(pf)!;
+          final after = Rebalancer.checks(pf,
+              weights: {for (final x in rb.results) x.id: x.finalWeight});
+          expect(after, hasLength(2 + 4 + 2)); // 묶음 2 · 묶음 안 4 · 금 · 예수금
+          for (final x in after) {
+            expect(x.drift.abs(), lessThan(0.01), reason: x.key);
+          }
+        });
+      }
+    }
+  });
+
   group('알림', () {
     test('묶음 안 종목 키로 기억하고, 문구는 「채권 안」', () {
       final pf = pension();
