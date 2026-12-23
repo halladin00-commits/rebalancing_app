@@ -6,6 +6,7 @@ import '../utils/widget_capture.dart';
 import '../widgets/app_menu.dart';
 import '../widgets/capture_frame.dart';
 import '../widgets/money_line.dart';
+import '../widgets/word_text.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -18,6 +19,9 @@ import '../theme/design_system.dart';
 import '../utils/rebalancer.dart';
 import '../utils/share_format.dart';
 import 'bulk_transaction_screen.dart';
+
+/// 예수금 칸의 한 줄. 색이 null이면 본문색.
+typedef _LedgerLine = ({String label, String value, Color? color});
 
 /// 조정 제안 (시안 v20a·v20b).
 ///
@@ -261,16 +265,14 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         baseDeltas = {for (final b in base.results) b.id: b.delta};
       }
     }
-    final (:deposit, :proceeds, :cost, :diff) = _ledgerOf(pf, trades);
-    final negColor = context.watch<PnlColorNotifier>().negativeColor;
+    final ledger = _ledgerOf(context, pf, rb, trades);
 
-    Widget line(String label, String value, {Color? color, bool bold = false}) =>
-        MoneyLine(
-            label: label,
-            value: value,
-            color: color,
-            bold: bold,
-            padding: const EdgeInsets.symmetric(vertical: 3));
+    Widget line(_LedgerLine l, {bool bold = false}) => MoneyLine(
+        label: l.label,
+        value: l.value,
+        color: l.color,
+        bold: bold,
+        padding: const EdgeInsets.symmetric(vertical: 3));
 
     return CaptureFrame(
       title: l10n.proposalTitle,
@@ -280,8 +282,11 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
       // 주문했을 때」 줄이 그림에서 빠져 있었다.
       headerBody: _buildHeadline(context, pf, rb, trades),
       children: [
+        // 줄마다 좌우 여백을 이미 갖고 있다(화면과 같은 줄). 카드가 또 띄우면
+        // 묶음 머리 띠가 카드 안쪽에 떠 보이고 종목 이름이 더 일찍 잘린다.
         CaptureCard(
           title: l10n.togetherNTrades(trades.length),
+          padding: EdgeInsets.zero,
           children:
               _tradeRows(context, pf, rb, shown, baseDeltas, tappable: false),
         ),
@@ -289,28 +294,12 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         CaptureCard(
           padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
           children: [
-            if (deposit > 0)
-              line(l10n.ledgerDeposit, '+${fmtMoney(deposit, pf.currency)}',
-                  color: context.brandOnLight),
-            if (deposit < 0)
-              line(l10n.ledgerWithdraw, '−${fmtMoney(-deposit, pf.currency)}',
-                  color: negColor),
-            if (proceeds > 0)
-              line(l10n.sellProceeds, '+${fmtMoney(proceeds, pf.currency)}',
-                  color: context.brandOnLight),
-            if (cost > 0)
-              line(l10n.buyCostN(trades.where((r) => r.delta > 0).length),
-                  '−${fmtMoney(cost, pf.currency)}',
-                  color: negColor),
+            for (final l in ledger.flows) line(l),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Divider(height: 1, color: context.dividerColor),
             ),
-            line(diff >= 0 ? l10n.tradeMoneyLeft : l10n.tradeMoneyNeeded,
-                fmtMoney(diff.abs(), pf.currency),
-                bold: true,
-                color:
-                    diff >= 0 ? context.brandOnLight : context.warningText),
+            line(ledger.result, bold: true),
           ],
         ),
       ],
@@ -946,14 +935,30 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     return delta.abs() * item.currentPrice * fx;
   }
 
-  /// 예수금 칸의 돈 — **화면과 그림이 같이 쓴다.**
+  /// 예수금 칸에 적는 줄 — **화면과 그림이 같이 쓴다.** 오가는 돈([flows])과
+  /// 맨 아래 결론([result]) 한 줄.
   ///
-  /// `추가 입금으로`에 넣은 돈(뺄 돈은 음수)도 센다. 조정 계산이 총액에
-  /// 그 돈을 더해 수량을 잡으므로, 여기서 빼먹으면 300만 원을 넣고 296만
-  /// 원어치를 사는데 「더 필요 296만 원」이 나온다 (1.5.0까지 그랬다).
-  /// 보유 안에서 모드는 입금액을 0으로 되돌리므로 따로 가를 필요가 없다.
-  ({double deposit, double proceeds, double cost, double diff}) _ledgerOf(
-      Portfolio pf, List<RebalanceItemResult> trades) {
+  /// 매수 대금을 **무엇으로 내는지** 다 센다. 하나라도 빼먹으면 가진 돈으로
+  /// 사는 주문에 「더 필요」가 뜬다 — 실제로 두 번 그랬다.
+  ///
+  /// - `추가 입금으로`에 넣은 돈(뺄 돈은 음수). 조정 계산이 총액에 더해 수량을
+  ///   잡는다. 보유 안에서 모드는 입금액을 0으로 되돌리므로 따로 안 가른다.
+  /// - 매도 대금.
+  /// - 비중에 넣은 **예수금** 가운데 이 계획이 쓰기로 한 몫(`cashDelta`) —
+  ///   목표보다 많이 든 만큼이다. 그 몫으로도 모자랄 때만 「더 필요」다.
+  ///
+  /// 남을 예수금 잔액은 말하지 않는다(2026-09-07 사용자 결정) — 이 주문들로
+  /// 예수금에서 나갈 돈까지만 말한다.
+  ({List<_LedgerLine> flows, _LedgerLine result}) _ledgerOf(
+      BuildContext context,
+      Portfolio pf,
+      RebalanceResult rb,
+      List<RebalanceItemResult> trades) {
+    final l10n = context.l10n;
+    final minus = context.watch<PnlColorNotifier>().negativeColor;
+    final plus = context.brandOnLight;
+    String money(double v) => fmtMoney(v, pf.currency);
+
     double proceeds = 0, cost = 0;
     for (final r in trades) {
       final item = pf.items.firstWhere((i) => i.id == r.id);
@@ -965,11 +970,55 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
       }
     }
     final deposit = pf.additionalInvestment;
+    final diff = deposit + proceeds - cost;
+    final planned = rb.results
+        .where((r) => r.isCash && r.cashDelta < 0)
+        .fold(0.0, (s, r) => s - r.cashDelta);
+
+    // 예수금 목표를 원 단위로 반올림한 찌꺼기 · 소수점 계산 찌꺼기는 0이다.
+    final unit = pf.currency == 'USD' ? 0.01 : 1.0;
+    final need = -diff < unit ? 0.0 : -diff;
+    final short = need - planned < unit ? 0.0 : need - planned;
+    final fromCash = need - short;
+
     return (
-      deposit: deposit,
-      proceeds: proceeds,
-      cost: cost,
-      diff: deposit + proceeds - cost,
+      flows: [
+        if (deposit > 0)
+          (label: l10n.ledgerDeposit, value: '+${money(deposit)}', color: plus),
+        if (deposit < 0)
+          (
+            label: l10n.ledgerWithdraw,
+            value: '−${money(-deposit)}',
+            color: minus
+          ),
+        if (proceeds > 0)
+          (label: l10n.sellProceeds, value: '+${money(proceeds)}', color: plus),
+        if (cost > 0)
+          (
+            label: l10n.buyCostN(trades.where((r) => r.delta > 0).length),
+            value: '−${money(cost)}',
+            color: minus
+          ),
+        if (short > 0 && fromCash > 0)
+          (label: l10n.ledgerFromCash, value: '+${money(fromCash)}', color: plus),
+      ],
+      result: short > 0
+          ? (
+              label: l10n.tradeMoneyNeeded,
+              value: money(short),
+              color: context.warningText
+            )
+          : fromCash > 0
+              ? (
+                  label: l10n.tradeMoneyFromCash,
+                  value: money(fromCash),
+                  color: null
+                )
+              : (
+                  label: l10n.tradeMoneyLeft,
+                  value: money(diff < 0 ? 0 : diff),
+                  color: plus
+                ),
     );
   }
 
@@ -1077,12 +1126,16 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
               ],
             ]),
             const SizedBox(height: 3),
-            Text(weightText,
-                style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: context.textSecondary),
-                overflow: TextOverflow.ellipsis),
+            // 자르지 않고 줄인다 — 「51.9% → 4…」면 조정 뒤 비중이 안 보인다
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(weightText,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.textSecondary)),
+            ),
           ]),
         ),
         const SizedBox(width: 10),
@@ -1288,7 +1341,6 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
   /// 매수가 한 건뿐이면 나눠 쓸 일이 없으므로 내지 않는다.
   List<Widget>? _buildCashLedger(BuildContext context, Portfolio pf,
       RebalanceResult rb, List<RebalanceItemResult> trades) {
-    final pnlColors = context.watch<PnlColorNotifier>();
     final l10n = context.l10n;
 
     PortfolioItem? cash;
@@ -1307,7 +1359,7 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
 
     final buyCount = trades.where((r) => r.delta > 0).length;
 
-    final (:deposit, :proceeds, :cost, :diff) = _ledgerOf(pf, trades);
+    final ledger = _ledgerOf(context, pf, rb, trades);
 
     RebalanceItemResult? cashResult;
     if (cash != null) {
@@ -1320,8 +1372,8 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
     }
 
     // 캡처와 **같은 위젯**을 쓴다. 각자 그리던 때 11.5 대 12.5로 갈라졌다.
-    Widget line(String label, String value, {Color? color, bool bold = false}) =>
-        MoneyLine(label: label, value: value, color: color, bold: bold);
+    Widget line(_LedgerLine l, {bool bold = false}) => MoneyLine(
+        label: l.label, value: l.value, color: l.color, bold: bold);
 
     return [
       Container(
@@ -1361,24 +1413,10 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
             ],
           ),
           const SizedBox(height: 9),
-          if (deposit != 0) ...[
-            deposit > 0
-                ? line(l10n.ledgerDeposit,
-                    '+${fmtMoney(deposit, pf.currency)}',
-                    color: context.brandOnLight)
-                : line(l10n.ledgerWithdraw,
-                    '−${fmtMoney(-deposit, pf.currency)}',
-                    color: pnlColors.negativeColor),
-            const SizedBox(height: 5),
+          for (final (i, l) in ledger.flows.indexed) ...[
+            if (i > 0) const SizedBox(height: 5),
+            line(l),
           ],
-          if (proceeds > 0) ...[
-            line(l10n.sellProceeds, '+${fmtMoney(proceeds, pf.currency)}',
-                color: context.brandOnLight),
-            const SizedBox(height: 5),
-          ],
-          if (cost > 0)
-            line(l10n.buyCostN(buyCount), '−${fmtMoney(cost, pf.currency)}',
-                color: pnlColors.negativeColor),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Divider(height: 1, color: context.dividerColor),
@@ -1386,14 +1424,10 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
           // **「조정 후 예수금」이라고 말하지 않는다.** 세금·체결가까지는 알
           // 수 없어서 잔액을 단언하면 틀린다. 이 카드가 말할 수 있는 것은
           // 「이 주문들로 오가는 돈」까지다.
-          line(
-              diff >= 0 ? l10n.tradeMoneyLeft : l10n.tradeMoneyNeeded,
-              fmtMoney(diff.abs(), pf.currency),
-              bold: true,
-              color: diff >= 0 ? context.brandOnLight : context.warningText),
+          line(ledger.result, bold: true),
           if (buyCount >= 2) ...[
             const SizedBox(height: 9),
-            Text(l10n.cashSharedNote,
+            WordText(l10n.cashSharedNote,
                 style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -1586,7 +1620,7 @@ class _RebalanceProposalScreenState extends State<RebalanceProposalScreen> {
         ),
         const SizedBox(width: 7),
         Expanded(
-          child: Text(context.l10n.proposalDisclaimer,
+          child: WordText(context.l10n.proposalDisclaimer,
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,

@@ -307,6 +307,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tradeMoneyNeeded => '더 필요';
 
   @override
+  String get tradeMoneyFromCash => '예수금에서 나갈 돈';
+
+  @override
   String get proposalBasisTitle => '시세 기준';
 
   @override
@@ -914,6 +917,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ledgerWithdraw => '빼는 돈';
+
+  @override
+  String get ledgerFromCash => '예수금에서';
 
   @override
   String get sellProceeds => '매도 대금';

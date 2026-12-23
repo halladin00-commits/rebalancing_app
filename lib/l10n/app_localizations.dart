@@ -638,6 +638,12 @@ abstract class AppLocalizations {
   /// **'더 필요'**
   String get tradeMoneyNeeded;
 
+  /// No description provided for @tradeMoneyFromCash.
+  ///
+  /// In ko, this message translates to:
+  /// **'예수금에서 나갈 돈'**
+  String get tradeMoneyFromCash;
+
   /// No description provided for @proposalBasisTitle.
   ///
   /// In ko, this message translates to:
@@ -1717,6 +1723,12 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'빼는 돈'**
   String get ledgerWithdraw;
+
+  /// No description provided for @ledgerFromCash.
+  ///
+  /// In ko, this message translates to:
+  /// **'예수금에서'**
+  String get ledgerFromCash;
 
   /// No description provided for @sellProceeds.
   ///

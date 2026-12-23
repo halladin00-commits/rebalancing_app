@@ -192,6 +192,7 @@
   "tradeMoneyTitle": "거래 대금",
   "tradeMoneyLeft": "남는 돈",
   "tradeMoneyNeeded": "더 필요",
+  "tradeMoneyFromCash": "예수금에서 나갈 돈",
   "proposalBasisTitle": "시세 기준",
   "proposalBasisAt": "{time} 시세로 계산했습니다",
   "@proposalBasisAt": {
@@ -603,6 +604,7 @@
   },
   "ledgerDeposit": "추가 입금",
   "ledgerWithdraw": "빼는 돈",
+  "ledgerFromCash": "예수금에서",
   "sellProceeds": "매도 대금",
   "buyCostN": "매수 대금 {count}건",
   "@buyCostN": {

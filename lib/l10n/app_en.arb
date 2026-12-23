@@ -189,6 +189,7 @@
   "tradeMoneyTitle": "Trade amounts",
   "tradeMoneyLeft": "Left over",
   "tradeMoneyNeeded": "Need more",
+  "tradeMoneyFromCash": "Paid from cash",
   "proposalBasisTitle": "Price basis",
   "proposalBasisAt": "Calculated with prices as of {time}",
   "@proposalBasisAt": {
@@ -593,6 +594,7 @@
   },
   "ledgerDeposit": "New cash",
   "ledgerWithdraw": "Cash taken out",
+  "ledgerFromCash": "From cash",
   "sellProceeds": "Sale proceeds",
   "buyCostN": "Purchases ({count})",
   "@buyCostN": {

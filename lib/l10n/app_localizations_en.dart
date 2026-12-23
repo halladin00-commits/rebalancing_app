@@ -316,6 +316,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tradeMoneyNeeded => 'Need more';
 
   @override
+  String get tradeMoneyFromCash => 'Paid from cash';
+
+  @override
   String get proposalBasisTitle => 'Price basis';
 
   @override
@@ -932,6 +935,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ledgerWithdraw => 'Cash taken out';
+
+  @override
+  String get ledgerFromCash => 'From cash';
 
   @override
   String get sellProceeds => 'Sale proceeds';

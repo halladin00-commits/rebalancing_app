@@ -200,6 +200,8 @@ class CaptureCard extends StatelessWidget {
       ],
       Container(
         width: double.infinity,
+        // 묶음 머리 띠처럼 카드 끝까지 칠하는 줄이 둥근 모서리 밖으로 안 새게
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: context.cardBg,
           borderRadius: BorderRadius.circular(DS.cardRadius),
