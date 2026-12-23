@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/models/portfolio.dart';
+import 'package:rebalancing_app/services/undo_service.dart';
 
 /// 알림을 눌러 들어오면 시세부터 새로 받는다 (2026-12-10 검토).
 ///
@@ -80,6 +81,78 @@ void main() {
     }, () => slow);
     // 안 받았으면 복원한 포트는 백업할 때의 가격 그대로다
     expect(provider.getPortfolio('restored')!.lastUpdated, isNotNull);
+  });
+
+  // 화면은 이 시각을 「12.23 13:47 시세로 계산했습니다」로 적는다. 하나도 못
+  // 받았을 때도 지금으로 적었더니, 인터넷이 끊긴 채 열면 지난주 시세가 방금
+  // 것으로 보였다 — 그 숫자를 보고 주문을 낸다 (2026-12-23).
+  group('시세 시각은 받았을 때만 바뀐다', () {
+    final lastWeek = DateTime.now().subtract(const Duration(days: 7));
+
+    Portfolio withStock(String id, DateTime? updated) => pf(id, updated)
+      ..items.add(PortfolioItem(
+          id: '$id-i', name: 'SPY', ticker: 'SPY', market: 'US', shares: 1));
+
+    Future<void> refreshWith(Future<http.Response> Function() answer) =>
+        http.runWithClient(
+            () => provider.refreshAll(), () => MockClient((_) => answer()));
+
+    test('하나도 못 받으면 옛 시각 그대로 — 한 번도 못 받았으면 빈 채로', () async {
+      await provider.addPortfolio(withStock('a', lastWeek));
+      await provider.addPortfolio(withStock('b', null));
+      await refreshWith(() async => http.Response('', 404));
+      expect(provider.getPortfolio('a')!.lastUpdated,
+          lastWeek.millisecondsSinceEpoch);
+      expect(provider.getPortfolio('b')!.lastUpdated, isNull);
+    });
+
+    test('못 받았어도 5분 안에는 또 받으러 가지 않는다', () async {
+      await provider.addPortfolio(withStock('a', lastWeek));
+      expect(provider.needsRefresh(), isTrue);
+      await refreshWith(() async => http.Response('', 404));
+      // 인터넷이 없는 동안 화면을 열 때마다 받으러 가면 매번 기다린다
+      expect(provider.needsRefresh(), isFalse);
+      expect(
+          provider.needsRefresh(DateTime.now().add(const Duration(minutes: 6))),
+          isTrue);
+    });
+
+    test('일부라도 받으면 지금으로 적는다', () async {
+      final p = withStock('a', lastWeek);
+      await provider.addPortfolio(p);
+      provider.markFetched(p, tried: 2, ok: 1);
+      expect(DateTime.now().millisecondsSinceEpoch - p.lastUpdated!,
+          lessThan(5000));
+    });
+
+    test('받을 종목이 없는 포트는 지금이 맞다', () async {
+      await provider.addPortfolio(pf('a', lastWeek));
+      await refreshWith(() async => http.Response('', 404));
+      expect(
+          DateTime.now().millisecondsSinceEpoch -
+              provider.getPortfolio('a')!.lastUpdated!,
+          lessThan(5000));
+    });
+  });
+
+  // 되돌리기는 복원 전 데이터의 거래 · 예수금을 가리킨다. 복원한 포트는 id가
+  // 같아서 메뉴에 그대로 남았고, 누르면 복원한 예수금이 옛 금액으로 덮였다.
+  test('백업을 복원하면 되돌리기 기록도 없어진다', () async {
+    await provider.addPortfolio(pf('a', now));
+    await UndoService.save(UndoBatch(
+        portfolioId: 'a',
+        kind: UndoBatch.kindImport,
+        at: now.millisecondsSinceEpoch,
+        transactions: const [(itemId: 'i', txId: 't')],
+        createdItemIds: const [],
+        cashItemId: 'cash',
+        cashBefore: 1234));
+    expect(await UndoService.load('a'), isNotNull);
+    await provider.replaceAll([pf('a', now)]);
+    expect(await UndoService.load('a'), isNull);
+    while (provider.refreshing) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
   });
 
   test('받는 중이면 또 받지 않는다 — 알림으로 켜면 셸과 자산 탭이 둘 다 부른다',

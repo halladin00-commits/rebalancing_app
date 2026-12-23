@@ -649,10 +649,33 @@ class PortfolioProvider extends ChangeNotifier {
   /// 지난 갱신의 숫자로 「0종목 업데이트」 같은 엉뚱한 줄을 하나 더 띄운다.
   bool needsRefresh([DateTime? now]) {
     if (_refreshing || _portfolios.isEmpty) return false;
+    return _portfolios.any((p) => isStale(p, now));
+  }
+
+  /// 이 포트의 시세를 새로 받으러 갈 때가 됐나.
+  ///
+  /// 받은 때와 **받으러 간 때** 중 늦은 쪽부터 [staleAfter]. 받은 때만 보면
+  /// 인터넷이 없는 동안 화면을 열 때마다 다시 받으러 간다.
+  bool isStale(Portfolio p, [DateTime? now]) {
+    final got = p.lastUpdated ?? 0, went = _wentAt[p.id] ?? 0;
+    final at = got > went ? got : went;
     final t = (now ?? DateTime.now()).millisecondsSinceEpoch;
-    return _portfolios.any((p) =>
-        p.lastUpdated == null ||
-        t - p.lastUpdated! > staleAfter.inMilliseconds);
+    return at == 0 || t - at > staleAfter.inMilliseconds;
+  }
+
+  /// 포트마다 시세를 마지막으로 받으러 간 때. 메모리에만 둔다.
+  final Map<String, int> _wentAt = {};
+
+  /// 시세를 받으러 갔다 왔다. **하나라도 받았을 때만** 시세 시각을 지금으로 적는다.
+  ///
+  /// 화면은 [Portfolio.lastUpdated]를 「12.23 13:47 시세로 계산했습니다」로 적는다.
+  /// 못 받았을 때도 적었더니 인터넷이 끊긴 채 열면 지난주 시세가 방금 것으로
+  /// 보였다 — 그 숫자를 보고 주문을 낸다. 받을 종목이 없는 포트([tried] 0)는
+  /// 지금이 맞다.
+  void markFetched(Portfolio pf, {required int tried, required int ok}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _wentAt[pf.id] = now;
+    if (tried == 0 || ok > 0) pf.lastUpdated = now;
   }
 
   /// 자동 설정된 환율·주가를 모두 갱신하고, 끝나면 총자산을 하루 한 점 기록한다.
@@ -669,6 +692,7 @@ class PortfolioProvider extends ChangeNotifier {
 
     double? cachedRate;
     for (final pf in List<Portfolio>.from(_portfolios)) {
+      var pfTried = 0, pfOk = 0;
       if (pf.exchangeAuto) {
         cachedRate ??= await ApiService.fetchExchangeRate()
             .then((r) => r.ok ? r.data : null);
@@ -681,6 +705,7 @@ class PortfolioProvider extends ChangeNotifier {
             .where((i) => !i.isCash && i.ticker.isNotEmpty)
             .toList();
         tried += targets.length;
+        pfTried = targets.length;
 
         // 종목마다 순서대로 기다리면 **종목 수만큼 왕복이 쌓인다** —
         // 10종목이면 앱을 켤 때마다 그 시간을 전부 기다린다.
@@ -702,6 +727,7 @@ class PortfolioProvider extends ChangeNotifier {
         // 파일을 열두 번 쓰고 화면을 열두 번 다시 그린다. 저장은 마지막에 한 번.
         for (final f in fetched) {
           if (f.r.ok && f.r.data != null) {
+            pfOk++;
             final idx = pf.items.indexWhere((i) => i.id == f.item.id);
             if (idx != -1) {
               pf.items[idx] = pf.items[idx].copyWith(
@@ -714,7 +740,7 @@ class PortfolioProvider extends ChangeNotifier {
           }
         }
       }
-      pf.lastUpdated = DateTime.now().millisecondsSinceEpoch;
+      markFetched(pf, tried: pfTried, ok: pfOk);
     }
     // 시세만 바뀌었다 — 결산 캐시는 그대로 둔다
     await _save(settlementAffected: false);
@@ -860,6 +886,8 @@ class PortfolioProvider extends ChangeNotifier {
     // 자산 추이 기록은 옛 포트의 것이다. 메운 표시도 같이 지워 다시 채우게 한다.
     await AssetHistoryService.clear();
     await AssetBackfillService.reset();
+    // 되돌리기도 옛 포트의 거래 · 예수금을 가리킨다
+    await UndoService.clearAll();
     await _save();
     // 이미 받는 중이면 그건 옛 포트를 받는 중이다 — 끝난 뒤 한 번 더
     if (_refreshing) {

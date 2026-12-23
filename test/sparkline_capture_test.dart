@@ -76,4 +76,26 @@ void main() {
           reason: '$path 가 추이선을 맨몸으로 그린다 — SparklinePanel을 쓴다');
     }
   });
+
+  // 위 시험이 다 통과하는데도 포트 화면 그림에는 누르는 표시가 찍혔다 —
+  // 그림을 그리면서 [SparklinePanel.forCapture]를 안 넘겼다 (2026-12-23).
+  // 화면과 그림이 같은 함수를 쓰는 곳은 넘기는지까지 봐야 한다.
+  test('화면과 그림이 같이 쓰는 곳은 그림인지를 넘긴다', () {
+    var seen = 0;
+    for (final f in Directory('lib/screens')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))) {
+      final src = f.readAsStringSync();
+      for (var i = src.indexOf('SparklinePanel(');
+          i != -1;
+          i = src.indexOf('SparklinePanel(', i + 1)) {
+        seen++;
+        final call = src.substring(i, (i + 400).clamp(0, src.length));
+        expect(call.contains('forCapture: '), isTrue,
+            reason: '${f.path} — 그림에도 기간 바꾸는 표시가 찍힌다');
+      }
+    }
+    expect(seen, greaterThan(0), reason: 'SparklinePanel을 쓰는 화면을 못 찾았다');
+  });
 }

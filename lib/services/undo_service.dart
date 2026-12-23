@@ -122,6 +122,15 @@ class UndoService {
     }
   }
 
+  /// 모두 지운다 — 백업을 복원했을 때.
+  ///
+  /// 묶음은 **바뀌기 전 데이터**의 거래 · 예수금을 가리킨다. 복원한 포트는 id가
+  /// 같아서 메뉴에 그대로 남고, 누르면 복원한 예수금이 옛 금액으로 덮인다.
+  static Future<void> clearAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key);
+  }
+
   static Future<void> clear(String portfolioId) async {
     final prefs = await SharedPreferences.getInstance();
     final all = await _all();

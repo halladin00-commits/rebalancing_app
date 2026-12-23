@@ -105,13 +105,19 @@ class SparklinePanel extends StatelessWidget {
         const SizedBox(height: 6),
         Row(children: [
           _buildPeriodButton(context),
-          const Spacer(),
           const SizedBox(width: 8),
-          Text(asOf,
-              style: TextStyle(
-                  fontSize: DS.caption,
-                  fontWeight: FontWeight.w500,
-                  color: context.onBrandSecondary)),
+          // 「새로고침 실패 · 12.23 14:10 시세」는 좁고 글자가 크면 넘친다
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(asOf,
+                  style: TextStyle(
+                      fontSize: DS.caption,
+                      fontWeight: FontWeight.w500,
+                      color: context.onBrandSecondary)),
+            ),
+          ),
         ]),
       ],
     );

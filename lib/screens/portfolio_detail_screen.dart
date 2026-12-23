@@ -97,13 +97,10 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
   // ── Auto refresh ──
 
   void _autoRefreshIfStale() {
-    final pf =
-        context.read<PortfolioProvider>().getPortfolio(widget.portfolioId);
+    final provider = context.read<PortfolioProvider>();
+    final pf = provider.getPortfolio(widget.portfolioId);
     if (pf == null) return;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final stale =
-        pf.lastUpdated == null || (now - pf.lastUpdated!) > 5 * 60 * 1000;
-    if (stale) _doRefresh(pf);
+    if (provider.isStale(pf)) _doRefresh(pf);
   }
 
   // ── Actions ──
@@ -127,18 +124,21 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
         errors.add(r.kind);
       }
     }
+    var tried = 0, got = 0;
     for (final item
         in pf.items.where((i) => !i.isCash && i.ticker.isNotEmpty)) {
+      tried++;
       final r = await ApiService.fetchStockPrice(item.ticker, item.market);
       if (r.ok) {
         item.currentPrice = r.data!.currentPrice;
         item.previousClose = r.data!.previousClose;
         successCount++;
+        got++;
       } else {
         errors.add(r.kind);
       }
     }
-    pf.lastUpdated = DateTime.now().millisecondsSinceEpoch;
+    provider.markFetched(pf, tried: tried, ok: got);
     await provider.updatePortfolio(pf.id, pf);
     setState(() => _refreshing = false);
 
@@ -760,7 +760,8 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
 
   /// 딥그린 머리글 — **화면과 캡처가 같이 쓴다.**
   ///
-  /// `forCapture: true`면 그림용이다. 기간을 바꾸는 동작만 빠진다.
+  /// `forCapture: true`면 그림용이다. 기간을 바꾸는 동작과 「만드는 중」
+  /// 표시가 빠지고, 좌우 여백은 그림 머리(제목 · 로고)가 이미 갖고 있다.
   Widget _buildHeaderBody(
       BuildContext context,
       Portfolio pf,
@@ -806,7 +807,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
       children: [
         ...[
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
+            padding: EdgeInsets.symmetric(horizontal: forCapture ? 0 : 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -853,16 +854,23 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
                 Row(children: tiles),
                 const SizedBox(height: 12),
                 SparklinePanel(
+                  forCapture: forCapture,
                   points: _history,
                   period: _sparkPeriod,
-                  onPeriodChanged: (p) {
-                    setState(() => _sparkPeriod = p);
-                    _loadHistory();
-                  },
-                  building: context.watch<PortfolioProvider>().backfilling,
-                  asOf: isKo
-                      ? '${_fmtTimeShort(pf.lastUpdated)} 기준'
-                      : 'as of ${_fmtTimeShort(pf.lastUpdated)}',
+                  onPeriodChanged: forCapture
+                      ? null
+                      : (p) {
+                          setState(() => _sparkPeriod = p);
+                          _loadHistory();
+                        },
+                  building: forCapture
+                      ? false
+                      : context.watch<PortfolioProvider>().backfilling,
+                  asOf: pf.lastUpdated == null
+                      ? l10n.neverUpdated
+                      : isKo
+                          ? '${_fmtTimeShort(pf.lastUpdated)} 기준'
+                          : 'as of ${_fmtTimeShort(pf.lastUpdated)}',
                   color: _history.length >= 2 &&
                           _history.last.totalKrw >= _history.first.totalKrw
                       ? pnlColors.onBrandPositive
