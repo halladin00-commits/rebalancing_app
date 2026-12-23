@@ -384,6 +384,10 @@ class SettlementService {
   ///
   /// **앱에 추가하기 전에 끝난 기간은 세지 않는다.** 11월에 산 종목이 그
   /// 앞의 모든 달에서 「기록이 없다」고 떴다 — 그때는 없던 종목이다.
+  ///
+  /// **계산([calculate])과 같은 경계로 센다** — 마지막 날 자정이 아니라 그날이
+  /// 끝날 때까지. 자정으로 세면 오늘 낮에 넣은 종목이 계산에는 다 들어가 있는데
+  /// 「6종목 결산 제외」라고 떴다. 잔고를 막 넣은 첫날에 누구나 보던 화면이다.
   static List<PortfolioItem> excludedItems(
       Portfolio pf, SettlementPeriod period, PeriodKey key) {
     final range = periodRange(period, key);
@@ -396,7 +400,7 @@ class SettlementService {
             !i.isCash &&
             i.shares > 0 &&
             !_addedAfter(i, effectiveEnd) &&
-            holdingsAt(i, effectiveEnd) <= 0)
+            holdingsBefore(i, endExclusive(effectiveEnd)) <= 0)
         .toList();
   }
 

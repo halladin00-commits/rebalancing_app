@@ -63,6 +63,34 @@ void main() {
       expect(excluded, isEmpty);
     });
 
+    // 계산은 그날이 끝날 때까지 세는데 여기는 그날 자정까지만 셌다. 잔고를 막
+    // 넣은 첫날 결산에 「6종목 결산 제외」가 떴다 — 다 들어가 있는데 (2026-12-23)
+    for (final period in SettlementPeriod.values) {
+      test('오늘 낮에 산 종목은 제외되지 않는다 — ${period.name}', () {
+        final item = stock(
+            id: 'a',
+            txs: [buy(DateTime.now(), 100, 9000)],
+            createdAt: DateTime.now().toIso8601String());
+        expect(
+            SettlementService.excludedItems(
+                pf([item]), period, SettlementService.currentKey(period)),
+            isEmpty);
+      });
+    }
+
+    test('기간 마지막 날 낮에 산 종목도 제외되지 않는다', () {
+      final end = SettlementService.periodRange(
+              SettlementPeriod.monthly, lastMonth)
+          .end;
+      final item = stock(
+          id: 'a',
+          txs: [buy(DateTime(end.year, end.month, end.day, 14, 30), 100, 9000)]);
+      expect(
+          SettlementService.excludedItems(
+              pf([item]), SettlementPeriod.monthly, lastMonth),
+          isEmpty);
+    });
+
     test('거래 기록이 없으면 제외로 잡는다', () {
       final item = stock(id: 'a'); // 수량만 있고 거래 없음
       final excluded = SettlementService.excludedItems(

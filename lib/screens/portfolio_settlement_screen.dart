@@ -597,8 +597,8 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
                       : inProgress
                           // 어느 기간이 진행 중인지 이름까지 밝힌다 (시안 v22b)
                           ? (_isKo
-                              ? '${_subLabel(_selected)} 진행 중 · $elapsed일 경과'
-                              : '${_subLabel(_selected)} in progress · day $elapsed')
+                              ? '${_nameInText(_selected)} 진행 중 · $elapsed일 경과'
+                              : '${_nameInText(_selected)} in progress · day $elapsed')
                           : (_isKo ? '마감 · 막대를 눌러 기간 선택' : 'Closed · tap a bar to pick'),
                       style: TextStyle(
                         fontSize: DS.caption,
@@ -846,6 +846,14 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
         return '${key.year}';
     }
   }
+
+  /// 문장 속에 쓰는 기간 이름. 막대 밑 글씨([_subLabel])는 칸이 좁아 월 ·
+  /// 연도의 단위를 뺐는데, 그대로 문장에 넣으면 「12 진행 중」이 된다.
+  String _nameInText(PeriodKey key) => switch (_period) {
+        SettlementPeriod.monthly when _isKo => '${key.sub}월',
+        SettlementPeriod.yearly when _isKo => '${key.year}년',
+        _ => _subLabel(key),
+      };
 
   static String _monthAbbr(int m) => const [
         'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
