@@ -5,19 +5,17 @@ import '../models/portfolio.dart';
 import '../theme/design_system.dart';
 import 'word_text.dart';
 
-/// 결산 제외 띠 (시안 v22a).
+/// 「거래 내역이 하루치뿐입니다」 — 잔고만 넣고 시작한 포트의 결산에, 그 잔고를
+/// **넣은 날이 든 기간에만** 붙는다 (`SettlementService.onlyTradeDayIn`).
 ///
-/// 결산 숫자가 일부 종목을 빼고 계산된 값인데 그 사실이 화면 어디에도
-/// 없으면, 사용자는 틀린 숫자를 맞는 줄 알고 본다. 한 줄로 밝힌다.
-///
-/// 혼내는 톤으로 쓰지 않는다 — 간편 입력은 잘못이 아니라 선택이었고,
-/// 자산·리밸런싱에서는 아무 손해가 없다. 결산만 못 할 뿐이다.
-/// 「거래 내역이 하루치뿐입니다」 — 잔고만 넣고 시작한 포트의 결산에 붙는다.
-///
-/// 평단가로 넣은 잔고는 지금까지의 평가손익을 넣은 날의 기간에 몰아 준다.
+/// 평단가로 넣은 잔고는 그동안의 평가손익을 넣은 날의 기간에 몰아 준다.
 /// 숫자만 보면 이번 주에 크게 번(잃은) 것처럼 보인다.
 class HistoryHintBanner extends StatelessWidget {
-  const HistoryHintBanner({super.key});
+  /// 여러 포트를 합친 결산에서 **일부만** 하루치일 때 그 포트들. 이름이 없으면
+  /// 거래를 다 넣은 포트까지 하루치뿐이라는 말이 된다.
+  final List<String> names;
+
+  const HistoryHintBanner({super.key, this.names = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +34,11 @@ class HistoryHintBanner extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            WordText(l10n.historyHintTitle,
+            WordText(
+                [
+                  if (names.isNotEmpty) names.join(', '),
+                  l10n.historyHintTitle,
+                ].join(' · '),
                 style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
@@ -55,6 +57,13 @@ class HistoryHintBanner extends StatelessWidget {
   }
 }
 
+/// 결산 제외 띠 (시안 v22a).
+///
+/// 결산 숫자가 일부 종목을 빼고 계산된 값인데 그 사실이 화면 어디에도
+/// 없으면, 사용자는 틀린 숫자를 맞는 줄 알고 본다. 한 줄로 밝힌다.
+///
+/// 혼내는 톤으로 쓰지 않는다 — 간편 입력은 잘못이 아니라 선택이었고,
+/// 자산·리밸런싱에서는 아무 손해가 없다. 결산만 못 할 뿐이다.
 class ExcludedBanner extends StatelessWidget {
   final List<PortfolioItem> items;
 

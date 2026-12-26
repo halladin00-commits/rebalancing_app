@@ -363,22 +363,30 @@ class SettlementService {
   static DateTime endExclusive(DateTime end) =>
       DateTime(end.year, end.month, end.day).add(const Duration(days: 1));
 
-  /// 이 포트의 거래가 **하루치뿐인가** — 잔고만 넣고 시작한 포트다.
+  /// 이 포트의 거래가 **하루치뿐이고 그 하루가 이 기간에 들었는가.**
   ///
-  /// 잔고 캡처·간편 입력은 「오늘, 평단가로 매수 1건」을 남긴다. 그러면 지금
-  /// 까지의 평가손익이 그날이 든 기간에 한꺼번에 잡히고, 그 앞 기간은 비어
-  /// 있다. 틀린 값은 아니지만 사용자가 그 까닭을 알아야 한다 — 화면이 「이전
-  /// 거래를 넣으면 과거 결산이 맞게 나온다」고 알리는 데 쓴다.
-  static bool hasOneDayOfHistory(Portfolio pf) {
-    final days = <int>{};
+  /// 잔고 캡처·간편 입력은 「오늘, 평단가로 매수 1건」을 남긴다. 그러면 그동안의
+  /// 평가손익이 그날이 든 기간에 한꺼번에 잡힌다. 틀린 값은 아니지만 사용자가
+  /// 그 까닭을 알아야 한다 — 화면이 「이전 거래를 넣으면 과거 결산이 맞게
+  /// 나온다」고 알리는 데 쓴다.
+  ///
+  /// **그날이 없는 기간에서는 알리지 않는다.** 뒤 기간은 직전 거래일 종가에서
+  /// 시작하니 몰린 것이 없고, 앞 기간은 비어 있다. 처음에는 기간을 보지 않아
+  /// 어느 기간을 골라도 「이 기간에 한꺼번에 잡혔다」고 떴다.
+  static bool onlyTradeDayIn(
+      Portfolio pf, SettlementPeriod period, PeriodKey key) {
+    DateTime? only;
     for (final i in pf.items) {
       if (i.isCash) continue;
       for (final t in i.transactions) {
-        days.add(t.date.year * 10000 + t.date.month * 100 + t.date.day);
-        if (days.length > 1) return false;
+        final day = DateTime(t.date.year, t.date.month, t.date.day);
+        if (only != null && day != only) return false;
+        only = day;
       }
     }
-    return days.length == 1;
+    if (only == null) return false;
+    final range = periodRange(period, key);
+    return !only.isBefore(range.start) && !only.isAfter(range.end);
   }
 
   /// 결산에서 빠지는 종목.

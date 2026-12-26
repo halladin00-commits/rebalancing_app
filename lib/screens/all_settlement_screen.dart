@@ -582,12 +582,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      if (widget.portfolios
-                          .any(SettlementService.hasOneDayOfHistory))
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 10),
-                          child: HistoryHintBanner(),
-                        ),
+                      _buildHistoryHint(),
                       _buildChartCard(context, l10n),
                       const SizedBox(height: 14),
                       _buildDividends(),
@@ -598,6 +593,20 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
                 CollapseTailSliver(collapseRange: _body.value),
               ],
             ),
+    );
+  }
+
+  /// 고른 기간에 그동안의 손익이 한꺼번에 잡힌 포트가 있으면 알린다.
+  Widget _buildHistoryHint() {
+    final lumped = [
+      for (final p in widget.portfolios)
+        if (SettlementService.onlyTradeDayIn(p, _period, _selected)) p.name
+    ];
+    if (lumped.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: HistoryHintBanner(
+          names: lumped.length < widget.portfolios.length ? lumped : const []),
     );
   }
 

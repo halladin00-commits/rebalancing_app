@@ -421,7 +421,8 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
                           _buildExcluded(context, pf),
-                          if (SettlementService.hasOneDayOfHistory(pf))
+                          if (SettlementService.onlyTradeDayIn(
+                              pf, _period, _selected))
                             const Padding(
                               padding: EdgeInsets.only(bottom: 10),
                               child: HistoryHintBanner(),

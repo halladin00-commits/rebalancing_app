@@ -1513,7 +1513,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyHintBody =>
-      'All gains and losses so far landed in this period. Enter your earlier trades to get past periods right.';
+      'All earlier gains and losses landed in this period. Enter your earlier trades to get past periods right.';
 
   @override
   String get holdingsExistingNote =>

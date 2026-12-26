@@ -1084,7 +1084,7 @@
   },
   "holdingsNoAvg": "평단가를 못 읽어 현재가로 기록합니다",
   "historyHintTitle": "거래 내역이 하루치뿐입니다",
-  "historyHintBody": "지금까지의 평가손익이 이 기간에 한꺼번에 잡혔습니다. 이전 거래를 입력하면 과거 결산까지 맞게 나옵니다.",
+  "historyHintBody": "그동안의 평가손익이 이 기간에 한꺼번에 잡혔습니다. 이전 거래를 입력하면 과거 결산까지 맞게 나옵니다.",
   "holdingsExistingNote": "이미 있는 종목은 바꾸지 않습니다. 수량이 다르면 거래 내역을 확인해 주세요.",
   "holdingsQtyLine": "{qty}주 · 평가 {value}",
   "@holdingsQtyLine": {

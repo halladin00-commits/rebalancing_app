@@ -1032,7 +1032,7 @@
   "holdingsAvgLine": "Avg cost {price}",
   "holdingsNoAvg": "Average cost unreadable — recorded at today's price",
   "historyHintTitle": "Only one day of trades",
-  "historyHintBody": "All gains and losses so far landed in this period. Enter your earlier trades to get past periods right.",
+  "historyHintBody": "All earlier gains and losses landed in this period. Enter your earlier trades to get past periods right.",
   "holdingsExistingNote": "Holdings already in the app are left as they are. If a count differs, check its transaction history.",
   "holdingsQtyLine": "{qty} sh · {value}",
   "@holdingsQtyLine": {

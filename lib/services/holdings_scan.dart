@@ -565,7 +565,7 @@ double rowBuyPrice(HoldingRow r) =>
 /// 한꺼번에 잡혀서). 그런데 그러면 「내가 얼마 벌었나」가 0에서 시작해
 /// 증권사 화면과 달라진다. 2026-11-16 사용자가 뒤집었다 — 평단가로 넣고,
 /// 결산 화면이 「이전 거래를 넣어야 과거 결산이 맞다」고 알린다
-/// (`SettlementService.hasOneDayOfHistory`).
+/// (`SettlementService.onlyTradeDayIn`).
 PortfolioItem newItemFromScan(HoldingRow r, String id, DateTime today) {
   final s = r.stock!;
   final date = DateTime(today.year, today.month, today.day);

@@ -1459,7 +1459,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get historyHintBody =>
-      '지금까지의 평가손익이 이 기간에 한꺼번에 잡혔습니다. 이전 거래를 입력하면 과거 결산까지 맞게 나옵니다.';
+      '그동안의 평가손익이 이 기간에 한꺼번에 잡혔습니다. 이전 거래를 입력하면 과거 결산까지 맞게 나옵니다.';
 
   @override
   String get holdingsExistingNote =>
