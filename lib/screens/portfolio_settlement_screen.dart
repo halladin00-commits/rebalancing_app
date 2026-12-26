@@ -97,6 +97,18 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
   /// 진행 중인 기간의 끝값은 현재가다. 앱을 켠 직후엔 아직 갱신 전 가격이라
   /// 그 값으로 낸 손익이 화면에 굳는다 — 시세가 들어오면 다시 계산한다.
   int _loadedStamp = 0;
+
+  /// 계산에 쓴 환율. 환산할 종목이 없는 포트면 0.
+  ///
+  /// 지난 기간도 지금 환율로 환산한다. 환율이 바뀌면 지난 칸도 다시 내야
+  /// 이번 시작과 지난 마감이 맞는다.
+  double _loadedRate = 0;
+
+  double get _rate {
+    final pf = _pf;
+    return pf != null && pf.usesExchangeRate ? pf.exchangeRate : 0;
+  }
+
   PortfolioProvider? _provider;
 
   @override
@@ -107,6 +119,7 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _loadedStamp = _pf?.lastUpdated ?? 0;
+      _loadedRate = _rate;
       _provider = context.read<PortfolioProvider>()..addListener(_onPrices);
       _loadVisible();
     });
@@ -149,8 +162,26 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     return out.reversed.toList();
   }
 
+  /// 환율이 바뀌었을 때 들고 있던 칸을 모두 새 환율로 다시 낸다.
+  Future<void> _refreshAllShown() async {
+    final pf = _pf;
+    if (pf == null) return;
+    final period = _period, rate = _loadedRate;
+    for (final k in {..._busy, ..._results.keys}) {
+      final r = await SettlementService.calculateCached(pf, period, k);
+      // 그 사이 기간 단위나 환율이 또 바뀌었으면 새 계산이 맡는다
+      if (!mounted || period != _period || rate != _loadedRate) return;
+      if (r != null) setState(() => _results[k] = r);
+    }
+  }
+
   void _onPrices() {
     if (!mounted) return;
+    // 새로고침이 환율과 시세를 차례로 바꾼다 — 다 끝난 뒤 한 번만
+    if (_rate != _loadedRate && !_provider!.refreshing) {
+      _loadedRate = _rate;
+      _refreshAllShown();
+    }
     final s = _pf?.lastUpdated ?? 0;
     if (s == _loadedStamp) return;
     _loadedStamp = s;

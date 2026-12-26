@@ -1093,10 +1093,10 @@ class PortfolioProvider extends ChangeNotifier {
       // 종목만 담은 원화 포트에는 아무 영향이 없다.
       var affects = false;
       if (currency != null && currency != pf.currency) affects = true;
-      if (exchangeRate != null &&
-          exchangeRate != pf.exchangeRate &&
-          pf.usesExchangeRate) {
-        affects = true;
+      if (exchangeRate != null && exchangeRate != pf.exchangeRate) {
+        if (pf.usesExchangeRate) affects = true;
+        // 여러 포트를 더한 값에는 어느 포트의 환율이든 끼어 있다
+        SettlementService.clearCombined();
       }
 
       if (currency != null) pf.currency = currency;

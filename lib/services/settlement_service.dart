@@ -424,17 +424,27 @@ class SettlementService {
 
   // ── 메인 결산 계산 ──
 
+  /// 기간 손익 = 끝 평가금액 − **시작 평가금액** − 넣고 뺀 돈.
+  ///
+  /// 시작 평가금액은 기간이 시작하기 **직전 거래일의 종가** × 그때 갖고 있던
+  /// 수량이다. 그래서 이번 기간의 시작은 지난 기간의 마감과 늘 같고, 열두 달
+  /// 손익을 더하면 그해 손익이 된다. 기간 첫날에 사고판 것은 시작에 넣지 않고
+  /// 넣고 뺀 돈으로 센다. (2026-12-26 사용자 결정 — 그 전에는 기간 안의 첫
+  /// 종가로 시작해, 첫 거래일 하루치 등락이 어느 기간에도 들어가지 않았다.)
+  ///
+  /// [now]는 시험에서만 넣는다.
   static Future<SettlementResult?> calculate(
-      Portfolio pf, SettlementPeriod period, PeriodKey key) async {
+      Portfolio pf, SettlementPeriod period, PeriodKey key,
+      {DateTime? now}) async {
     final range = periodRange(period, key);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final clock = now ?? DateTime.now();
+    final today = DateTime(clock.year, clock.month, clock.day);
 
     // 현재 기간 여부 판단
     final isCurrentPeriod = !range.end.isBefore(today);
     final effectiveEnd = isCurrentPeriod ? today : range.end;
 
-    final cache = <String, ({double first, double last})>{};
+    final cache = <String, ({double start, double end})>{};
 
     // 비현금 종목 시세 조회.
     //
@@ -448,18 +458,19 @@ class SettlementService {
       if (startShares == 0 && endShares == 0) return;
 
       if (isCurrentPeriod) {
-        // 현재 기간: start 가격만 조회하고 end는 현재가를 쓴다
-        final r = await ApiService.fetchWeekPrices(item.ticker, item.market,
+        // 진행 중: 시작 가격만 받고 끝은 현재가를 쓴다. 며칠 더 받는 것은
+        // 직전 종가가 없는 종목(막 상장) 때문이다 — 기간 안의 첫 종가를 쓴다.
+        final r = await ApiService.fetchPeriodPrices(item.ticker, item.market,
             range.start, range.start.add(const Duration(days: 5)));
         if (r.ok && r.data != null) {
-          cache[item.id] = (first: r.data!.first, last: item.currentPrice);
+          cache[item.id] = (start: r.data!.start, end: item.currentPrice);
         } else if (item.currentPrice > 0) {
           // 조회 실패 시 현재가를 양끝에 써서 수익률 0으로 둔다.
           // 숫자를 비우는 것보다 "변화 없음"이 정직하다.
-          cache[item.id] = (first: item.currentPrice, last: item.currentPrice);
+          cache[item.id] = (start: item.currentPrice, end: item.currentPrice);
         }
       } else {
-        final r = await ApiService.fetchWeekPrices(
+        final r = await ApiService.fetchPeriodPrices(
             item.ticker, item.market, range.start, effectiveEnd);
         if (r.ok && r.data != null) cache[item.id] = r.data!;
       }
@@ -502,8 +513,8 @@ class SettlementService {
         continue;
       }
 
-      final startPrice = priceInBase(prices.first, item.market, pf);
-      final endPrice = priceInBase(prices.last, item.market, pf);
+      final startPrice = priceInBase(prices.start, item.market, pf);
+      final endPrice = priceInBase(prices.end, item.market, pf);
 
       final startVal = startShares * startPrice;
       final endVal = endShares * endPrice;
@@ -716,11 +727,13 @@ class SettlementService {
   /// 저장 키. **수익률 계산식이 바뀌면 반드시 올린다.**
   ///
   /// 옛 식으로 낸 값이 캐시에 남아 있으면 새 식으로 다시 계산하지 않아
-  /// 틀린 수익률이 그대로 굳는다. v3은 `periodReturn` 도입 때 올렸다.
-  static const String _prefsKey = 'settlement_cache_v4';
+  /// 틀린 수익률이 그대로 굳는다. v3은 `periodReturn` 도입 때, v5는 시작
+  /// 평가금액을 직전 거래일 종가로 바꿀 때 올렸다.
+  static const String _prefsKey = 'settlement_cache_v5';
   static const List<String> _staleKeys = [
     'settlement_cache_v2',
     'settlement_cache_v3',
+    'settlement_cache_v4',
   ];
 
   /// 너무 불어나지 않게 둔다. 주간 5년치를 담고도 남는다.
@@ -784,20 +797,48 @@ class SettlementService {
         .catchError((_) => false);
   }
 
+  /// 합산 결과만 버린다. 포트별 결과는 그대로 둔다.
+  ///
+  /// 합산은 포트마다 **지금 환율**을 곱해 더한다. 환율이 바뀐 뒤에도 지난 기간
+  /// 합계가 남아 있으면 지난 마감은 어제 환율, 이번 시작은 오늘 환율이라 둘이
+  /// 어긋난다. 다시 더하기만 하면 되므로 시세를 새로 받지 않는다.
+  static void clearCombined() => _combinedCache.clear();
+
+  /// 시험에서 메모리를 비우고 디스크를 다시 읽게 한다.
+  static void resetForTest() {
+    _cache.clear();
+    _combinedCache.clear();
+    _diskLoaded = false;
+  }
+
+  /// [periodEnd]로 끝난 기간의 **마지막 장까지 끝났는가.** 그 뒤에만 굳힌다.
+  ///
+  /// 한국 시간 12월 1일 새벽에는 11월 30일 뉴욕장이 아직 열려 있다. 그때 낸
+  /// 11월 마감은 장중 가격이라, 저장해 두면 12월 시작(진짜 종가)과 어긋난 채
+  /// 굳는다. 뉴욕장은 늦어도 21시(UTC)에 끝나므로 다음 날 0시(UTC, 한국 아침
+  /// 9시)를 넘겨야 끝난 것으로 본다.
+  static bool sessionsClosed(DateTime periodEnd, DateTime now) =>
+      !now.toUtc().isBefore(
+          DateTime.utc(periodEnd.year, periodEnd.month, periodEnd.day + 1));
+
   static String _ck(String scope, SettlementPeriod p, PeriodKey k) =>
       '$scope|${p.index}|${k.year}|${k.sub}';
 
   /// 캐시를 거치는 단일 포트 결산
   static Future<SettlementResult?> calculateCached(
-      Portfolio pf, SettlementPeriod period, PeriodKey key) async {
+      Portfolio pf, SettlementPeriod period, PeriodKey key,
+      {DateTime? now}) async {
     await _loadFromDisk();
     final ck = _ck(pf.id, period, key);
     if (_cache.containsKey(ck)) return _cache[ck];
 
-    final r = await calculate(pf, period, key);
+    final r = await calculate(pf, period, key, now: now);
     // 진행 중인 기간은 현재가에 따라 바뀌므로 남기지 않는다.
     // **덜 받은 값도 남기지 않는다** — 남기면 틀린 수익률이 영영 굳는다.
-    if (r != null && !r.isCurrentPeriod && !r.isPartial) {
+    if (r != null &&
+        !r.isCurrentPeriod &&
+        !r.isPartial &&
+        sessionsClosed(r.periodEnd, now ?? DateTime.now())) {
       _cache[ck] = r;
       _scheduleWrite();
     }
@@ -840,6 +881,7 @@ class SettlementService {
     PeriodKey key, {
     bool useCache = true,
     String currency = 'KRW',
+    DateTime? now,
   }) async {
     if (portfolios.isEmpty) return null;
 
@@ -847,7 +889,7 @@ class SettlementService {
     if (useCache && _combinedCache.containsKey(ck)) return _combinedCache[ck];
 
     final results = await Future.wait(portfolios.map((pf) async =>
-        (pf: pf, r: await calculateCached(pf, period, key))));
+        (pf: pf, r: await calculateCached(pf, period, key, now: now))));
 
     double start = 0, end = 0, abs = 0, netCF = 0, weightedCF = 0;
     bool isCurrent = false;
@@ -926,7 +968,11 @@ class SettlementService {
     );
 
     // 덜 받은 값은 남기지 않는다 — 남기면 틀린 채로 굳는다
-    if (!isCurrent && !combined.isPartial) _combinedCache[ck] = combined;
+    if (!isCurrent &&
+        !combined.isPartial &&
+        sessionsClosed(combined.periodEnd, now ?? DateTime.now())) {
+      _combinedCache[ck] = combined;
+    }
     return combined;
   }
 

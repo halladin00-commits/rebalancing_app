@@ -123,9 +123,16 @@ class ApiService {
     }
   }
 
-  /// 기간 내 첫/마지막 거래일 종가 조회 (결산용)
-  /// periodStart~periodEnd 범위의 일별 종가 중 첫 번째와 마지막 반환
-  static Future<ApiResult<({double first, double last})>> fetchWeekPrices(
+  /// 기간 **양 끝의 종가** (결산용).
+  ///
+  /// - `start` — 기간이 시작하기 **직전 거래일**의 종가. 지난 기간의 마지막
+  ///   종가와 같은 값이라 「이번 시작 = 지난 마감」이 된다.
+  /// - `end` — 기간 마지막 날까지의 마지막 종가.
+  ///
+  /// 2026-12-26 전에는 기간 **안의 첫 종가**로 시작했다. 그러면 금요일 종가에서
+  /// 월요일 종가까지의 등락이 어느 주에도 들어가지 않는다 — 월간은 그 달 첫
+  /// 거래일 하루치가 그랬다.
+  static Future<ApiResult<({double start, double end})>> fetchPeriodPrices(
     String ticker,
     String market,
     DateTime periodStart,
@@ -154,7 +161,7 @@ class ApiService {
 
   /// 기간 안의 **날짜별 종가 전부**를 받는다.
   ///
-  /// [fetchWeekPrices]는 양 끝 두 값만 쓰는데, 자산 추이를 메우려면 그 사이
+  /// [fetchPeriodPrices]는 양 끝 두 값만 쓰는데, 자산 추이를 메우려면 그 사이
   /// 날들이 다 필요하다. 야후 차트 API는 어차피 기간 전체를 한 번에 주므로
   /// **호출 횟수는 똑같다** — 버리던 값을 쓰는 것뿐이다.
   static Future<ApiResult<Map<DateTime, double>>> fetchDailyCloses(
@@ -219,12 +226,16 @@ class ApiService {
     }
   }
 
-  static Future<ApiResult<({double first, double last})>> _fetchYahooPeriodPrices(
+  static Future<ApiResult<({double start, double end})>> _fetchYahooPeriodPrices(
       String symbol, DateTime start, DateTime end) async {
     try {
-      // period2를 하루 더해서 end 당일 데이터 포함
-      final p1 = start.millisecondsSinceEpoch ~/ 1000;
-      final p2 = end.add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000;
+      // 직전 거래일은 연휴를 건너뛰면 열흘 넘게 앞일 수 있다(2017년 추석은
+      // 11일) — 두 주 앞부터 받는다. 끝도 넉넉히 받아 **날짜로** 자른다: 폰의
+      // 시간대가 거래소와 멀면 마지막 날 장이 폰에서는 다음 날이다.
+      final from = DateTime(start.year, start.month, start.day - 14);
+      final to = DateTime(end.year, end.month, end.day + 2);
+      final p1 = from.millisecondsSinceEpoch ~/ 1000;
+      final p2 = to.millisecondsSinceEpoch ~/ 1000;
       final url =
           'https://query1.finance.yahoo.com/v8/finance/chart/$symbol?interval=1d&period1=$p1&period2=$p2';
       final response = await http
@@ -233,17 +244,69 @@ class ApiService {
 
       if (response.statusCode != 200) return ApiResult.error('HTTP ${response.statusCode}', ApiErrorKind.network);
 
-      final data = json.decode(response.body);
-      final closes = data['chart']?['result']?[0]?['indicators']?['quote']?[0]?['close'];
-      if (closes == null || (closes as List).isEmpty) return ApiResult.error('데이터 없음', ApiErrorKind.noData);
-
-      final validCloses = closes.whereType<num>().map((c) => c.toDouble()).toList();
-      if (validCloses.isEmpty) return ApiResult.error('유효한 종가 없음', ApiErrorKind.noData);
-
-      return ApiResult.success((first: validCloses.first, last: validCloses.last));
+      final prices =
+          pickPeriodPrices(parseDailyCloses(json.decode(response.body)), start, end);
+      if (prices == null) return ApiResult.error('유효한 종가 없음', ApiErrorKind.noData);
+      return ApiResult.success(prices);
     } catch (e) {
       return ApiResult.error('$symbol: $e', ApiErrorKind.network);
     }
+  }
+
+  /// 야후 차트 응답을 (날짜, 종가)로 편다. 빈 종가는 뺀다.
+  ///
+  /// 날짜는 **거래소의 날짜**다. 폰 시간대로 자르면 한국에서 새벽에 체결된
+  /// 11월 30일 뉴욕장이 12월 1일이 되어, 12월의 시작이 아니라 12월의 첫날로
+  /// 읽힌다.
+  static List<({DateTime day, double close})> parseDailyCloses(dynamic data) {
+    final chart = data is Map ? data['chart'] : null;
+    final result = chart is Map ? chart['result'] : null;
+    if (result is! List || result.isEmpty) return const [];
+    final r = result.first;
+    final stamps = r['timestamp'];
+    final closes = r['indicators']?['quote']?[0]?['close'];
+    if (stamps is! List || closes is! List) return const [];
+    final offset = (r['meta']?['gmtoffset'] as num?)?.toInt() ?? 0;
+
+    final out = <({DateTime day, double close})>[];
+    for (var i = 0; i < stamps.length && i < closes.length; i++) {
+      final t = stamps[i], c = closes[i];
+      if (t is! num || c is! num) continue;
+      final d = DateTime.fromMillisecondsSinceEpoch(
+          (t.toInt() + offset) * 1000,
+          isUtc: true);
+      out.add((day: DateTime(d.year, d.month, d.day), close: c.toDouble()));
+    }
+    return out;
+  }
+
+  /// 날짜순 종가에서 기간 양 끝의 값을 고른다. 쓸 종가가 없으면 null.
+  ///
+  /// - 직전 종가가 없으면(기간 중에 상장한 종목) 기간 안의 첫 종가로 시작한다.
+  /// - 기간 내내 장이 쉬었으면 시작과 끝이 같다 — 변화 없음.
+  ///
+  /// 한 기간의 `end`와 다음 기간의 `start`는 같은 자료에서 **같은 날짜**를
+  /// 고른다. 그래서 둘은 늘 같다.
+  static ({double start, double end})? pickPeriodPrices(
+      List<({DateTime day, double close})> closes,
+      DateTime periodStart,
+      DateTime periodEnd) {
+    // 시각은 턴다 — 서머타임이 있는 곳에서는 월요일이 01시로 올 수 있다
+    final from = DateTime(periodStart.year, periodStart.month, periodStart.day);
+    final until = DateTime(periodEnd.year, periodEnd.month, periodEnd.day);
+    double? before, firstInside, last;
+    for (final c in closes) {
+      if (c.day.isAfter(until)) continue;
+      if (c.day.isBefore(from)) {
+        before = c.close;
+      } else {
+        firstInside ??= c.close;
+      }
+      last = c.close;
+    }
+    final start = before ?? firstInside;
+    if (start == null || last == null) return null;
+    return (start: start, end: last);
   }
 
   static Future<ApiResult<StockPriceData>> _fetchYahoo(String symbol) async {

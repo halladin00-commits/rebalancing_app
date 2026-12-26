@@ -111,6 +111,18 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     return m;
   }
 
+  /// 마지막으로 계산에 쓴 환율. 환산이 끼지 않는 화면이면 빈 글자.
+  ///
+  /// 지난 기간도 지금 환율로 환산한다. 새로고침이 환율을 바꾸면 진행 중인 칸만
+  /// 새 환율이 되어 **이번 시작과 지난 마감이 어긋난다** — 그때는 지난 칸도
+  /// 다시 낸다.
+  String _loadedRates = '';
+
+  String get _rates =>
+      SettlementService.needsExchangeRate(widget.portfolios, _cur)
+          ? widget.portfolios.map((p) => p.exchangeRate).join('|')
+          : '';
+
   /// 이미 반영한 이동 요청. 같은 요청을 두 번 처리하지 않는다.
   int? _appliedJump;
 
@@ -152,12 +164,14 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     if (!_curReady) {
       _curReady = true;
       _cur = cur;
+      _loadedRates = _rates;
       return;
     }
     if (cur == _cur) return;
     // 통화가 바뀌면 이미 낸 값은 전부 다른 통화다 — 비우고 다시 낸다.
     // 계산 중이던 칸도 옛 통화라 버린다 (`_loadVisible`이 확인한다).
     _cur = cur;
+    _loadedRates = _rates;
     _results.clear();
     _busy.clear();
     _resetDividends();
@@ -239,12 +253,39 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     }
     if (old.portfolios != widget.portfolios) {
       _loadedStamp = _priceStamp;
+      _loadedRates = _rates;
       _results.clear();
       _resetDividends();
       _loadVisible();
+    } else if (_rates != _loadedRates &&
+        !context.read<PortfolioProvider>().refreshing) {
+      // 새로고침은 포트마다 환율을 하나씩 바꾼다 — 다 끝난 뒤 한 번만
+      _loadedStamp = _priceStamp;
+      _loadedRates = _rates;
+      _refreshAllShown();
     } else if (_priceStamp != _loadedStamp) {
       _loadedStamp = _priceStamp;
       _refreshLive();
+    }
+  }
+
+  /// 환율이 바뀌었을 때 **들고 있던 칸을 모두** 새 환율로 다시 낸다.
+  ///
+  /// 비우지 않고 나오는 대로 바꾼다 — 비우면 차트가 통째로 사라졌다 찬다.
+  Future<void> _refreshAllShown() async {
+    final cur = _cur, period = _period, rates = _loadedRates;
+    for (final k in {..._busy, ..._results.keys}) {
+      final r = await SettlementService.calculateCombined(
+          widget.portfolios, period, k,
+          currency: cur);
+      // 그 사이 통화 · 기간 단위 · 환율이 또 바뀌었으면 새 계산이 맡는다
+      if (!mounted ||
+          cur != _cur ||
+          period != _period ||
+          rates != _loadedRates) {
+        return;
+      }
+      if (r != null) setState(() => _results[k] = r);
     }
   }
 
