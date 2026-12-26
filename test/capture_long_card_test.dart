@@ -8,7 +8,6 @@ import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
 import 'package:rebalancing_app/widgets/contribution_row.dart';
 import 'package:rebalancing_app/widgets/settlement_capture_card.dart';
-import 'package:rebalancing_app/widgets/word_text.dart';
 
 /// 결산 그림의 줄 한도를 8에서 20으로 올렸다. 긴 그림은 예전에 **말없이
 /// 잘린 적이 있다** — 스물다섯 종목짜리를 캡처와 같은 구조로 그려 찍어서, 스무 줄과
@@ -80,7 +79,7 @@ void main() {
 
     expect(find.byType(ContributionRow), findsNWidgets(20));
     expect(find.text('그 외 5건 합계 −₩1,500'), findsOneWidget);
-    expect(find.text(WordText.join('종목 24')), findsOneWidget,
+    expect(find.text('종목 24'), findsOneWidget,
         reason: '가장 많이 잃은 종목이 그림에서 빠졌다');
     final laidOut = tester.getSize(find.byType(SettlementCaptureCard)).height;
 

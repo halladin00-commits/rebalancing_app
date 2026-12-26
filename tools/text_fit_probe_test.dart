@@ -75,7 +75,11 @@ List<String> brokenWords(WidgetTester t) {
       double? y;
       var prev = '';
       for (var i = 0; i < s.length; i++) {
-        if (s[i] == '\u2060') continue;
+        if (s[i] == '\n') {
+          prev = s[i];
+          y = null; // 띄어쓰기 자리에 넣은 줄바꿈이다
+          continue;
+        }
         final box = o.getBoxesForSelection(
             TextSelection(baseOffset: i, extentOffset: i + 1));
         if (box.isEmpty) continue;
@@ -86,8 +90,7 @@ List<String> brokenWords(WidgetTester t) {
               RegExp('[가-힣]').hasMatch('$a$b') && a != '·') {
             final from = (i - 14).clamp(0, s.length);
             out.add(('${s.substring(from, i)}|'
-                    '${s.substring(i, (i + 6).clamp(0, s.length))}')
-                .replaceAll('\u2060', ''));
+                    '${s.substring(i, (i + 6).clamp(0, s.length))}'));
           }
         }
         y = top;
@@ -106,7 +109,7 @@ List<String> cutTexts(WidgetTester t) {
   final out = <String>{};
   void visit(RenderObject o) {
     if (o is RenderParagraph && o.hasSize && o.didExceedMaxLines) {
-      out.add(o.text.toPlainText().replaceAll('\u2060', ''));
+      out.add(o.text.toPlainText());
     }
     o.visitChildren(visit);
   }
@@ -219,13 +222,11 @@ void main() {
         // 접힌 묶음을 펼친다
         if (e.key == '포트 화면' || e.key == '포트 결산' || e.key == '리밸런싱 화면') {
           for (final x in ['채권', '주식']) {
-            for (final f in [find.text(WordText.join(x)), find.text(x)]) {
-              if (f.evaluate().isNotEmpty && e.key != '리밸런싱 화면') {
-                await t.tap(f.first, warnIfMissed: false);
-                await t.pump(const Duration(milliseconds: 400));
-                await t.pump(const Duration(milliseconds: 400));
-                break;
-              }
+            final f = find.text(x);
+            if (f.evaluate().isNotEmpty && e.key != '리밸런싱 화면') {
+              await t.tap(f.first, warnIfMissed: false);
+              await t.pump(const Duration(milliseconds: 400));
+              await t.pump(const Duration(milliseconds: 400));
             }
           }
         }

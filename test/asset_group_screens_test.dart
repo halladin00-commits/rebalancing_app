@@ -141,8 +141,7 @@ void main() {
         expect(find.text('+11.9%p'), findsWidgets);
         expect(find.text('채권 안 최대 편차'), findsOneWidget);
         expect(
-            find.text(
-                WordText.join('TIGER 미국채10년선물이 채권 안 목표보다 많습니다')),
+            named('TIGER 미국채10년선물이 채권 안 목표보다 많습니다'),
             findsOneWidget);
 
         // 묶음별 비중 — 채권은 안에서 벗어나 저절로 펼쳐져 있다
