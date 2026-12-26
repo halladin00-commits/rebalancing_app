@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/portfolio.dart';
@@ -279,29 +280,34 @@ class CombinedSettlement {
 }
 
 class SettlementService {
+  /// 시험에서 「지금」을 정한다 — 해가 바뀌는 날 · 주가 넘어간 월요일.
+  @visibleForTesting
+  static DateTime? debugNow;
+
+  static DateTime now() => debugNow ?? DateTime.now();
+
   // ── ISO 주차 헬퍼 ──
 
-  /// ISO 주차의 월요일 날짜
-  static DateTime isoWeekMonday(int year, int week) {
-    // Jan 4 is always in ISO week 1
-    final jan4 = DateTime(year, 1, 4);
-    final weekday = jan4.weekday; // 1=Mon
-    final week1Monday = jan4.subtract(Duration(days: weekday - 1));
-    return week1Monday.add(Duration(days: (week - 1) * 7));
+  /// ISO 주차의 월요일 날짜. 1월 4일은 늘 1주에 든다.
+  ///
+  /// 24시간씩 더하지 않고 **날짜로** 옮긴다 — 여름 시간이 있는 나라에서는 하루가
+  /// 23 · 25시간인 날이 있어 월요일 0시가 일요일 23시가 된다.
+  static DateTime isoWeekMonday(int year, int week) =>
+      DateTime(year, 1, 5 - DateTime(year, 1, 4).weekday + (week - 1) * 7);
+
+  /// [day]가 든 주의 키. **그 주 목요일이 속한 해**가 그 주의 해다 (ISO 8601).
+  ///
+  /// 달력의 해로 잡으면 연말연시가 어긋난다. 2027년 1월 1일은 2026년 53주인데
+  /// 「2027년 0주」로, 2025년 12월 29일은 2026년 1주인데 「2025년 53주」로 떴다.
+  static PeriodKey weekKeyOf(DateTime day) {
+    final thursday =
+        DateTime.utc(day.year, day.month, day.day + 4 - day.weekday);
+    final daysIn = thursday.difference(DateTime.utc(thursday.year)).inDays;
+    return PeriodKey(thursday.year, daysIn ~/ 7 + 1);
   }
 
-  /// 날짜의 ISO 주차 번호
-  static int isoWeekNumber(DateTime date) {
-    final dayOfYear = date.difference(DateTime(date.year, 1, 1)).inDays + 1;
-    final weekday = date.weekday;
-    return ((dayOfYear - weekday + 10) / 7).floor();
-  }
-
-  /// 해당 연도의 ISO 주 수 (52 또는 53)
-  static int isoWeeksInYear(int year) {
-    // Dec 28 is always in the last ISO week of the year
-    return isoWeekNumber(DateTime(year, 12, 28));
-  }
+  /// 해당 연도의 ISO 주 수 (52 또는 53). 12월 28일은 늘 마지막 주에 든다.
+  static int isoWeeksInYear(int year) => weekKeyOf(DateTime(year, 12, 28)).sub;
 
   // ── 기간 범위 계산 ──
 
@@ -310,7 +316,10 @@ class SettlementService {
     switch (p) {
       case SettlementPeriod.weekly:
         final start = isoWeekMonday(key.year, key.sub);
-        return (start: start, end: start.add(const Duration(days: 6)));
+        return (
+          start: start,
+          end: DateTime(start.year, start.month, start.day + 6),
+        );
       case SettlementPeriod.monthly:
         final start = DateTime(key.year, key.sub, 1);
         final end = DateTime(key.year, key.sub + 1, 0); // 말일
@@ -391,8 +400,8 @@ class SettlementService {
   static List<PortfolioItem> excludedItems(
       Portfolio pf, SettlementPeriod period, PeriodKey key) {
     final range = periodRange(period, key);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final clock = now();
+    final today = DateTime(clock.year, clock.month, clock.day);
     final effectiveEnd = range.end.isBefore(today) ? range.end : today;
 
     return pf.items
@@ -437,7 +446,7 @@ class SettlementService {
       Portfolio pf, SettlementPeriod period, PeriodKey key,
       {DateTime? now}) async {
     final range = periodRange(period, key);
-    final clock = now ?? DateTime.now();
+    final clock = now ?? SettlementService.now();
     final today = DateTime(clock.year, clock.month, clock.day);
 
     // 현재 기간 여부 판단
@@ -460,19 +469,18 @@ class SettlementService {
       if (isCurrentPeriod) {
         // 진행 중: 시작 가격만 받고 끝은 현재가를 쓴다. 며칠 더 받는 것은
         // 직전 종가가 없는 종목(막 상장) 때문이다 — 기간 안의 첫 종가를 쓴다.
-        final r = await ApiService.fetchPeriodPrices(item.ticker, item.market,
-            range.start, range.start.add(const Duration(days: 5)));
-        if (r.ok && r.data != null) {
-          cache[item.id] = (start: r.data!.start, end: item.currentPrice);
+        final r = await _periodPrices(item, range.start,
+            range.start.add(const Duration(days: 5)), clock);
+        if (r != null) {
+          cache[item.id] = (start: r.start, end: item.currentPrice);
         } else if (item.currentPrice > 0) {
           // 조회 실패 시 현재가를 양끝에 써서 수익률 0으로 둔다.
           // 숫자를 비우는 것보다 "변화 없음"이 정직하다.
           cache[item.id] = (start: item.currentPrice, end: item.currentPrice);
         }
       } else {
-        final r = await ApiService.fetchPeriodPrices(
-            item.ticker, item.market, range.start, effectiveEnd);
-        if (r.ok && r.data != null) cache[item.id] = r.data!;
+        final r = await _periodPrices(item, range.start, effectiveEnd, clock);
+        if (r != null) cache[item.id] = r;
       }
     }));
 
@@ -605,6 +613,26 @@ class SettlementService {
     );
   }
 
+  /// 이미 끝난 기간의 양 끝 종가. **지난 종가는 변하지 않으니** 앱이 켜져 있는
+  /// 동안 한 번만 받는다.
+  ///
+  /// 거래를 하나 고치면 지난 결산을 모두 다시 내야 한다. 시세까지 다시 받으면
+  /// 열두 달 × 종목 수만큼 요청이 나가 한참 옛 숫자가 보이고, 인터넷이 없으면
+  /// 멀쩡하던 숫자를 잃는다. 거래와 무관한 값이라 [clearCache]도 안 지운다.
+  static final Map<String, ({double start, double end})> _closedPrices = {};
+
+  static Future<({double start, double end})?> _periodPrices(PortfolioItem item,
+      DateTime start, DateTime end, DateTime now) async {
+    final k = '${item.market}|${item.ticker}|$start|$end';
+    final known = _closedPrices[k];
+    if (known != null) return known;
+    final r = await ApiService.fetchPeriodPrices(
+        item.ticker, item.market, start, end);
+    final prices = r.ok ? r.data : null;
+    if (prices != null && sessionsClosed(end, now)) _closedPrices[k] = prices;
+    return prices;
+  }
+
   /// 한 종목의 기간 중 현금흐름 — 순입금과 (기간 끝까지 남은 날로) 가중한 값.
   ///
   /// 시작·끝 보유량과 **같은 경계**를 써야 한다. 어긋나면 어떤 거래가
@@ -680,12 +708,8 @@ class SettlementService {
   static PeriodKey shiftKey(SettlementPeriod p, PeriodKey key, int offset) {
     switch (p) {
       case SettlementPeriod.weekly:
-        // 주차는 연도 경계에서 어긋나므로 날짜로 옮긴 뒤 다시 ISO 주차를 구한다.
-        // 그 주의 목요일이 속한 해가 ISO 연도다.
-        final monday =
-            isoWeekMonday(key.year, key.sub).add(Duration(days: offset * 7));
-        final thursday = monday.add(const Duration(days: 3));
-        return PeriodKey(thursday.year, isoWeekNumber(thursday));
+        // 주차는 연도 경계에서 어긋나므로 날짜로 옮긴 뒤 다시 주차를 구한다
+        return weekKeyOf(isoWeekMonday(key.year, key.sub + offset));
       case SettlementPeriod.monthly:
         final m = key.year * 12 + (key.sub - 1) + offset;
         return PeriodKey(m ~/ 12, m % 12 + 1);
@@ -698,12 +722,54 @@ class SettlementService {
   }
 
   /// 지금 진행 중인 기간의 키
-  static PeriodKey currentKey(SettlementPeriod p) =>
-      PeriodKey(DateTime.now().year, currentSub(p));
+  static PeriodKey currentKey(SettlementPeriod p) {
+    final n = now();
+    return switch (p) {
+      SettlementPeriod.weekly => weekKeyOf(n),
+      SettlementPeriod.monthly => PeriodKey(n.year, n.month),
+      SettlementPeriod.quarterly => PeriodKey(n.year, (n.month - 1) ~/ 3 + 1),
+      SettlementPeriod.yearly => PeriodKey(n.year, 0),
+    };
+  }
 
   /// [key]가 미래(아직 시작하지 않은) 기간인가
   static bool isFuture(SettlementPeriod p, PeriodKey key) =>
-      periodRange(p, key).start.isAfter(DateTime.now());
+      periodRange(p, key).start.isAfter(now());
+
+  // ── 다시 계산할 때인가 ──
+
+  /// 결산 숫자를 정하는 **기록의 지문** — 종목 · 거래 · 예수금 · 통화 · 이름.
+  ///
+  /// 결산 화면은 앱을 켤 때 만들어져 계속 살아 있다. 그사이 거래를 적으면 들고
+  /// 있던 숫자가 옛것이 되는데, 포트 목록은 같은 객체라 화면이 알 길이 없다.
+  /// 화면은 이 값을 기억했다가 달라지면 다시 계산한다.
+  ///
+  /// 목표 비중 · 추가 입금 칸처럼 결산과 무관한 것을 고치면 그대로다. 시세와
+  /// 환율도 넣지 않는다 — 새로고침마다 바뀌고, 그때 할 일이 다르다.
+  static int inputsOf(List<Portfolio> all) => Object.hashAll([
+        for (final p in all) ...[
+          p.id,
+          p.name,
+          p.currency,
+          for (final i in p.items) ...[
+            i.id,
+            i.name,
+            i.ticker,
+            i.market,
+            if (i.isCash) i.shares,
+            for (final t in i.transactions) ...[t.date, t.quantity, t.price],
+          ],
+        ],
+      ]);
+
+  /// [currency]로 볼 때 결산에 낀 환율들. 환산이 없으면 빈 글자.
+  ///
+  /// 지난 기간도 지금 환율로 환산한다. 새로고침이 환율을 바꾸면 지난 칸도 다시
+  /// 내야 이번 시작과 지난 마감이 맞는다.
+  static String ratesOf(List<Portfolio> all, String currency) =>
+      needsExchangeRate(all, currency)
+          ? all.map((p) => p.exchangeRate).join('|')
+          : '';
 
   // ── 과거 기간 계산 결과 캐시 ──
   //
@@ -742,11 +808,17 @@ class SettlementService {
   static bool _diskLoaded = false;
   static bool _writePending = false;
 
+  /// 캐시를 비울 때마다 오른다. 그 전에 시작한 계산은 **옛 거래로 낸 값**이라
+  /// 남기지 않는다 — 남기면 비운 자리에 옛 값이 다시 들어가 굳는다.
+  static int _epoch = 0;
+
   static Future<void> _loadFromDisk() async {
     if (_diskLoaded) return;
     _diskLoaded = true;
+    final epoch = _epoch;
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (epoch != _epoch) return;
       // 옛 식으로 낸 값은 남겨두면 틀린 채로 굳는다 — 자리째 지운다
       for (final k in _staleKeys) {
         if (prefs.containsKey(k)) await prefs.remove(k);
@@ -789,6 +861,7 @@ class SettlementService {
   }
 
   static void clearCache() {
+    _epoch++;
     _cache.clear();
     _combinedCache.clear();
     // 디스크도 같이 비운다. 안 그러면 다음 실행에 옛 값이 되살아난다.
@@ -805,10 +878,14 @@ class SettlementService {
   static void clearCombined() => _combinedCache.clear();
 
   /// 시험에서 메모리를 비우고 디스크를 다시 읽게 한다.
+  @visibleForTesting
   static void resetForTest() {
+    _epoch++;
     _cache.clear();
     _combinedCache.clear();
+    _closedPrices.clear();
     _diskLoaded = false;
+    debugNow = null;
   }
 
   /// [periodEnd]로 끝난 기간의 **마지막 장까지 끝났는가.** 그 뒤에만 굳힌다.
@@ -832,13 +909,15 @@ class SettlementService {
     final ck = _ck(pf.id, period, key);
     if (_cache.containsKey(ck)) return _cache[ck];
 
+    final epoch = _epoch;
     final r = await calculate(pf, period, key, now: now);
     // 진행 중인 기간은 현재가에 따라 바뀌므로 남기지 않는다.
     // **덜 받은 값도 남기지 않는다** — 남기면 틀린 수익률이 영영 굳는다.
     if (r != null &&
+        epoch == _epoch &&
         !r.isCurrentPeriod &&
         !r.isPartial &&
-        sessionsClosed(r.periodEnd, now ?? DateTime.now())) {
+        sessionsClosed(r.periodEnd, now ?? SettlementService.now())) {
       _cache[ck] = r;
       _scheduleWrite();
     }
@@ -888,6 +967,7 @@ class SettlementService {
     final ck = _combinedKey(period, key, currency);
     if (useCache && _combinedCache.containsKey(ck)) return _combinedCache[ck];
 
+    final epoch = _epoch;
     final results = await Future.wait(portfolios.map((pf) async =>
         (pf: pf, r: await calculateCached(pf, period, key, now: now))));
 
@@ -969,8 +1049,9 @@ class SettlementService {
 
     // 덜 받은 값은 남기지 않는다 — 남기면 틀린 채로 굳는다
     if (!isCurrent &&
+        epoch == _epoch &&
         !combined.isPartial &&
-        sessionsClosed(combined.periodEnd, now ?? DateTime.now())) {
+        sessionsClosed(combined.periodEnd, now ?? SettlementService.now())) {
       _combinedCache[ck] = combined;
     }
     return combined;
@@ -1081,7 +1162,7 @@ class SettlementService {
 
   /// 포트폴리오 전체 거래 중 가장 이른 연도
   static int earliestYear(Portfolio pf) {
-    int earliest = DateTime.now().year;
+    int earliest = now().year;
     for (final item in pf.items) {
       for (final tx in item.transactions) {
         if (tx.date.year < earliest) earliest = tx.date.year;
@@ -1090,34 +1171,15 @@ class SettlementService {
     return earliest;
   }
 
-  /// 현재 기간의 sub 값 (주차/월/분기)
-  static int currentSub(SettlementPeriod period) {
-    final now = DateTime.now();
-    switch (period) {
-      case SettlementPeriod.weekly:
-        return isoWeekNumber(now);
-      case SettlementPeriod.monthly:
-        return now.month;
-      case SettlementPeriod.quarterly:
-        return ((now.month - 1) ~/ 3) + 1;
-      case SettlementPeriod.yearly:
-        return 0;
-    }
-  }
-
   /// 특정 연도에서 선택 가능한 최대 sub 값
   static int maxSub(SettlementPeriod period, int year) {
-    final now = DateTime.now();
-    final isCurrent = year == now.year;
-    switch (period) {
-      case SettlementPeriod.weekly:
-        return isCurrent ? isoWeekNumber(now) : isoWeeksInYear(year);
-      case SettlementPeriod.monthly:
-        return isCurrent ? now.month : 12;
-      case SettlementPeriod.quarterly:
-        return isCurrent ? ((now.month - 1) ~/ 3) + 1 : 4;
-      case SettlementPeriod.yearly:
-        return 0;
-    }
+    final current = currentKey(period);
+    if (year == current.year) return current.sub;
+    return switch (period) {
+      SettlementPeriod.weekly => isoWeeksInYear(year),
+      SettlementPeriod.monthly => 12,
+      SettlementPeriod.quarterly => 4,
+      SettlementPeriod.yearly => 0,
+    };
   }
 }

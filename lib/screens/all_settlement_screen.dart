@@ -56,10 +56,15 @@ class AllSettlementScreen extends StatefulWidget {
   /// 다른 탭이 지정한 기간. 없으면 현재 기간으로 연다.
   final SettlementJump? jump;
 
+  /// 이 탭이 지금 보이는가. 셸은 탭을 숨겨 둘 뿐 없애지 않는다 — 다른 탭에서
+  /// 거래를 적는 동안에는 가만히 있다가, 보일 때 한 번에 다시 계산한다.
+  final bool active;
+
   const AllSettlementScreen({
     super.key,
     required this.portfolios,
     this.jump,
+    this.active = true,
   });
 
   @override
@@ -77,6 +82,19 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
 
   /// 지금 계산 중인 기간. 같은 칸을 두 번 부르지 않는다.
   final Set<PeriodKey> _busy = {};
+
+  /// [_results] 중 **마지막 장이 끝나기 전에** 낸 칸. 진행 중인 기간과, 새벽에
+  /// 뉴욕장이 열린 채 본 지난달이 그렇다. 시세가 새로 들어오면 다시 낸다 —
+  /// 금요일 낮에 낸 이번 주를 월요일까지 들고 있으면 지난주 마감이 금요일 낮
+  /// 가격으로 남아 이번 주 시작과 어긋난다.
+  final Set<PeriodKey> _unsettled = {};
+
+  /// 계산의 재료(거래 · 환율 · 통화 · 기간 단위)가 바뀔 때마다 오른다. 그 전에
+  /// 떠난 계산은 결과를 버린다.
+  ///
+  /// 안 버리면 옛 거래로 낸 값이 새 값을 덮거나, 월간을 받는 중에 주간으로 바꿨을
+  /// 때 12월 금액이 12주 칸에 들어간다(`PeriodKey`는 단위를 모른다).
+  int _gen = 0;
 
   bool _loading = false;
 
@@ -111,17 +129,13 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     return m;
   }
 
-  /// 마지막으로 계산에 쓴 환율. 환산이 끼지 않는 화면이면 빈 글자.
-  ///
-  /// 지난 기간도 지금 환율로 환산한다. 새로고침이 환율을 바꾸면 진행 중인 칸만
-  /// 새 환율이 되어 **이번 시작과 지난 마감이 어긋난다** — 그때는 지난 칸도
-  /// 다시 낸다.
+  /// 마지막으로 계산에 쓴 환율 ([SettlementService.ratesOf]).
   String _loadedRates = '';
 
-  String get _rates =>
-      SettlementService.needsExchangeRate(widget.portfolios, _cur)
-          ? widget.portfolios.map((p) => p.exchangeRate).join('|')
-          : '';
+  String get _rates => SettlementService.ratesOf(widget.portfolios, _cur);
+
+  /// 마지막으로 계산에 쓴 거래 기록 ([SettlementService.inputsOf]).
+  int _loadedInputs = 0;
 
   /// 이미 반영한 이동 요청. 같은 요청을 두 번 처리하지 않는다.
   int? _appliedJump;
@@ -172,12 +186,20 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     // 계산 중이던 칸도 옛 통화라 버린다 (`_loadVisible`이 확인한다).
     _cur = cur;
     _loadedRates = _rates;
-    _results.clear();
-    _busy.clear();
-    _resetDividends();
+    _startOver();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadVisible(around: _selected);
     });
+  }
+
+  /// 들고 있던 값을 모두 버린다. 부른 쪽이 이어서 [_loadVisible]을 부른다.
+  void _startOver() {
+    _gen++;
+    _results.clear();
+    _unsettled.clear();
+    _busy.clear();
+    _loading = false;
+    _resetDividends();
   }
 
   @override
@@ -187,6 +209,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     if (j != null) _period = j.period;
     _selected = j?.key ?? SettlementService.currentKey(_period);
     _loadedStamp = _priceStamp;
+    _loadedInputs = SettlementService.inputsOf(widget.portfolios);
     if (j != null) _appliedJump = j.nonce;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadVisible();
@@ -244,65 +267,85 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
   @override
   void didUpdateWidget(AllSettlementScreen old) {
     super.didUpdateWidget(old);
+
+    // ── 무엇이 바뀌었나 ──
+    final listChanged = old.portfolios != widget.portfolios;
+    // 거래는 다른 탭에서 여러 건을 잇달아 적는다 — 이 탭이 보일 때 한 번만 본다
+    final inputs = listChanged || widget.active
+        ? SettlementService.inputsOf(widget.portfolios)
+        : _loadedInputs;
+    // 새로고침은 포트마다 환율을 하나씩 바꾼다 — 다 끝난 뒤 한 번만
+    final ratesChanged = _rates != _loadedRates &&
+        !context.read<PortfolioProvider>().refreshing;
+    final changed = inputs != _loadedInputs || ratesChanged;
+    final pricesChanged = _priceStamp != _loadedStamp;
+    _loadedInputs = inputs;
+    _loadedStamp = _priceStamp;
+    if (listChanged || ratesChanged) _loadedRates = _rates;
+
+    // ── 그만큼만 다시 낸다 ──
     final j = widget.jump;
-    if (j != null && j.nonce != _appliedJump) {
+    final jumped = j != null && j.nonce != _appliedJump;
+    if (listChanged || (jumped && changed)) _startOver();
+    if (jumped) {
       _appliedJump = j.nonce;
-      _loadedStamp = _priceStamp;
       _jumpTo(j);
+    } else if (listChanged) {
+      _loadVisible();
+    } else if (changed) {
+      _refreshAllShown();
       return;
     }
-    if (old.portfolios != widget.portfolios) {
-      _loadedStamp = _priceStamp;
-      _loadedRates = _rates;
-      _results.clear();
-      _resetDividends();
-      _loadVisible();
-    } else if (_rates != _loadedRates &&
-        !context.read<PortfolioProvider>().refreshing) {
-      // 새로고침은 포트마다 환율을 하나씩 바꾼다 — 다 끝난 뒤 한 번만
-      _loadedStamp = _priceStamp;
-      _loadedRates = _rates;
-      _refreshAllShown();
-    } else if (_priceStamp != _loadedStamp) {
-      _loadedStamp = _priceStamp;
-      _refreshLive();
-    }
+    if (pricesChanged && !listChanged) _refreshLive();
   }
 
-  /// 환율이 바뀌었을 때 **들고 있던 칸을 모두** 새 환율로 다시 낸다.
+  /// 거래나 환율이 바뀌었을 때 **들고 있던 칸을 모두** 다시 낸다.
   ///
   /// 비우지 않고 나오는 대로 바꾼다 — 비우면 차트가 통째로 사라졌다 찬다.
-  Future<void> _refreshAllShown() async {
-    final cur = _cur, period = _period, rates = _loadedRates;
-    for (final k in {..._busy, ..._results.keys}) {
+  /// 지난 기간의 시세는 이미 받아 둔 것을 쓰므로 금방 끝난다.
+  void _refreshAllShown() {
+    // 고른 칸부터. 계산 중이던 칸도 옛 재료로 떠난 것이라 함께 다시 낸다
+    final keys = {
+      if (_results.containsKey(_selected)) _selected,
+      ..._busy,
+      ..._results.keys,
+    }.toList();
+    _gen++;
+    _busy.clear();
+    _loading = false;
+    _resetDividends();
+    _compute(keys);
+  }
+
+  /// 시세가 갱신됐을 때 **아직 굳지 않은 칸만** 다시 계산한다.
+  ///
+  /// 전체를 다시 부르면 지난 기간까지 지웠다 그리느라 차트가 깜빡인다.
+  /// 현재가에 영향받는 칸은 진행 중인 하나뿐이고, 장이 안 끝났을 때 낸 칸이
+  /// 가끔 하나 더 있다([_unsettled]).
+  Future<void> _refreshLive() async {
+    final gen = _gen;
+    for (final k in {SettlementService.currentKey(_period), ..._unsettled}) {
       final r = await SettlementService.calculateCombined(
-          widget.portfolios, period, k,
-          currency: cur);
-      // 그 사이 통화 · 기간 단위 · 환율이 또 바뀌었으면 새 계산이 맡는다
-      if (!mounted ||
-          cur != _cur ||
-          period != _period ||
-          rates != _loadedRates) {
-        return;
-      }
-      if (r != null) setState(() => _results[k] = r);
+          widget.portfolios, _period, k,
+          useCache: false, currency: _cur);
+      if (!mounted || gen != _gen) return;
+      if (r != null) setState(() => _store(k, r));
     }
   }
 
-  /// 시세가 갱신됐을 때 **진행 중인 칸만** 다시 계산한다.
-  ///
-  /// 전체를 다시 부르면 지난 기간까지 지웠다 그리느라 차트가 깜빡인다.
-  /// 현재가에 영향받는 칸은 진행 중인 하나뿐이다.
-  Future<void> _refreshLive() async {
-    final now = SettlementService.currentKey(_period);
-    final cur = _cur;
-    final r = await SettlementService.calculateCombined(
-        widget.portfolios, _period, now,
-        useCache: false, currency: cur);
-    if (!mounted || cur != _cur) return;
-    setState(() {
-      if (r != null) _results[now] = r;
-    });
+  void _store(PeriodKey k, CombinedSettlement? r) {
+    if (r == null) {
+      _results.remove(k);
+      _unsettled.remove(k);
+      return;
+    }
+    _results[k] = r;
+    final end = SettlementService.periodRange(_period, k).end;
+    if (SettlementService.sessionsClosed(end, SettlementService.now())) {
+      _unsettled.remove(k);
+    } else {
+      _unsettled.add(k);
+    }
   }
 
   bool get _isKo => Localizations.localeOf(context).languageCode == 'ko';
@@ -357,34 +400,35 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
     ];
     if (todo.isEmpty) return;
 
-    _busy.addAll(todo);
-    var finished = false;
+    await _compute(todo);
+  }
+
+  /// [keys]를 차례로 계산해 채운다. 그사이 재료가 바뀌면([_gen]) 멈춘다 —
+  /// 새 계산이 그 칸들을 이어받는다.
+  Future<void> _compute(List<PeriodKey> keys) async {
+    final gen = _gen, period = _period, cur = _cur;
+    _busy.addAll(keys);
     final loaderTimer = Timer(const Duration(milliseconds: 350), () {
-      if (!finished && mounted) setState(() => _loading = true);
+      if (mounted && gen == _gen) setState(() => _loading = true);
     });
 
-    final cur = _cur;
-    for (final k in todo) {
+    for (final k in keys) {
       final r = await SettlementService.calculateCombined(
-          widget.portfolios, _period, k,
+          widget.portfolios, period, k,
           currency: cur);
-      if (!mounted) return;
-      // 계산하는 사이 통화가 바뀌었으면 이 값은 버린다 — 새 통화로 다시 낸다
-      // 로딩 표시는 새 계산이 맡는다 — 이 타이머가 나중에 켜면 꺼 줄 쪽이 없다
-      if (cur != _cur) {
-        finished = true;
+      if (!mounted || gen != _gen) {
         loaderTimer.cancel();
         return;
       }
       setState(() {
-        if (r != null) _results[k] = r;
+        _store(k, r);
         _busy.remove(k);
       });
     }
 
-    finished = true;
     loaderTimer.cancel();
-    if (mounted) setState(() => _loading = false);
+    // 옆으로 밀어 떠난 계산이 아직 남았으면 그쪽이 끈다
+    if (_busy.isEmpty) setState(() => _loading = false);
   }
 
   /// 고른 기간이 화면 가운데에 오도록 차트를 옮긴다.
@@ -422,9 +466,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
   void _switchPeriod(SettlementPeriod p, PeriodKey key) {
     if (_period != p) {
       _period = p;
-      _results.clear();
-      _busy.clear();
-      _resetDividends();
+      _startOver();
     }
     _selected = key;
   }
@@ -436,7 +478,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
 
   Future<void> _openJumpSheet() async {
     final earliest = widget.portfolios.isEmpty
-        ? DateTime.now().year
+        ? SettlementService.now().year
         : widget.portfolios
             .map(SettlementService.earliestYear)
             .reduce((a, b) => a < b ? a : b);
@@ -846,7 +888,7 @@ class _AllSettlementScreenState extends State<AllSettlementScreen> {
   }
 
   List<SettlementBar> _buildBars(dynamic l10n) {
-    final today = DateTime.now();
+    final today = SettlementService.now();
     // 과거 → 최신 순. 차트가 `reverse: true`라 맨 뒤(최신)가 먼저 보인다.
     return [
       for (final k in _allKeys)

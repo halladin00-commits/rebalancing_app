@@ -110,12 +110,21 @@ class _PeriodJumpSheetState extends State<PeriodJumpSheet> {
     return v;
   }
 
+  /// 고를 수 있는 해. 주간은 **그 주가 속한 해**로 센다 — 2027년 1월 1일은
+  /// 2026년 53주라 그날 2027년을 고르면 고를 수 있는 주가 하나도 없다.
+  List<int> get _years {
+    final newest = SettlementService.currentKey(_period).year;
+    final first = widget.earliestDay;
+    final oldest = _period == SettlementPeriod.weekly && first != null
+        ? SettlementService.weekKeyOf(first).year
+        : widget.earliestYear;
+    return [for (var y = newest; y >= oldest; y--) y];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final years = [
-      for (var y = DateTime.now().year; y >= widget.earliestYear; y--) y,
-    ];
+    final years = _years;
 
     return Container(
       decoration: BoxDecoration(
@@ -338,8 +347,7 @@ class _PeriodJumpSheetState extends State<PeriodJumpSheet> {
     switch (_period) {
       case SettlementPeriod.yearly:
         return [
-          for (var y = DateTime.now().year; y >= widget.earliestYear; y--)
-            PeriodKey(y, 0),
+          for (final y in _years) PeriodKey(y, 0),
         ];
       case SettlementPeriod.weekly:
         final weeks = SettlementService.isoWeeksInYear(_year);
@@ -356,9 +364,8 @@ class _PeriodJumpSheetState extends State<PeriodJumpSheet> {
     final range = SettlementService.periodRange(_period, key);
     // 앞으로 올 기간이든 첫 거래 전이든, 사용자에겐 「고를 수 없는 칸」 하나다
     final disabled = isFuture || _tooEarly(key);
-    final inProgress = !disabled &&
-        !range.end.isBefore(DateTime(
-            DateTime.now().year, DateTime.now().month, DateTime.now().day));
+    final inProgress =
+        !disabled && key == SettlementService.currentKey(_period);
     final selected = _picked == key;
     final amount = disabled ? null : widget.amountOf?.call(key);
 

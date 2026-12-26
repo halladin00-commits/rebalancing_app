@@ -67,14 +67,7 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
   void initState() {
     super.initState();
     _loadHistory();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      refreshIfStale();
-      // 첫 화면을 막지 않도록 맨 뒤에 붙인다
-      if (mounted) {
-        await _loadLastMonthReturn(
-            context.read<PortfolioProvider>().portfolios);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => refreshIfStale());
   }
 
   @override
@@ -113,18 +106,38 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
   /// 전월 결산 수익률. 계산 전에는 null — 첫 화면이 이걸 기다리지 않는다.
   double? _lastMonthReturn;
 
-  /// 결산은 종목마다 기간 시작·끝 주가를 받아야 해서 느리다.
-  /// 지난달은 이미 마감된 기간이라 캐시가 들으므로 월초에 한 번만 계산된다.
-  Future<void> _loadLastMonthReturn(List<Portfolio> portfolios) async {
-    if (portfolios.isEmpty) return;
+  /// [_lastMonthReturn]을 낼 때의 달 · 거래 기록 · 환율. 달라지면 다시 낸다.
+  ///
+  /// 예전에는 앱을 켤 때 한 번만 냈다. 지난달 거래를 고치거나 백업을 복원해도
+  /// 옛 수익률이 남았고, 켜 둔 채 달이 바뀌면 카드에는 「12월」이라고 적혔는데
+  /// 숫자는 11월 것이었다.
+  int? _lastMonthFor;
+
+  /// 지난달 수익률이 지금 기록으로 낸 것인지 보고, 아니면 다시 낸다.
+  /// 첫 화면을 막지 않도록 화면이 그려진 뒤에 받는다.
+  void _syncLastMonth(PortfolioProvider provider) {
+    // 새로고침은 포트마다 환율을 하나씩 바꾼다 — 다 끝난 뒤 한 번만
+    if (provider.refreshing && _lastMonthFor != null) return;
+    final portfolios = provider.portfolios;
     final key = SettlementService.shiftKey(
         SettlementPeriod.monthly,
         SettlementService.currentKey(SettlementPeriod.monthly),
         -1);
-    final r = await SettlementService.calculateCombined(
-        portfolios, SettlementPeriod.monthly, key);
-    if (!mounted || r == null) return;
-    setState(() => _lastMonthReturn = r.returnRate);
+    final stamp = Object.hash(key, SettlementService.inputsOf(portfolios),
+        SettlementService.ratesOf(portfolios, 'KRW'));
+    if (stamp == _lastMonthFor) return;
+    _lastMonthFor = stamp;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || stamp != _lastMonthFor) return;
+      // 결산은 종목마다 기간 시작·끝 주가를 받아야 해서 느리다. 지난달은 이미
+      // 마감된 기간이라 캐시가 들으므로 월초에 한 번만 계산된다.
+      final r = await SettlementService.calculateCombined(
+          portfolios, SettlementPeriod.monthly, key);
+      if (!mounted || stamp != _lastMonthFor) return;
+      if (_lastMonthReturn != r?.returnRate) {
+        setState(() => _lastMonthReturn = r?.returnRate);
+      }
+    });
   }
 
   Future<void> _loadHistory() async {
@@ -378,6 +391,7 @@ class PortfolioListScreenState extends State<PortfolioListScreen> {
           return const Scaffold(
               body: Center(child: CircularProgressIndicator()));
         }
+        _syncLastMonth(provider);
         // 정렬 규칙대로 줄 세운다 (시안 v16c)
         final portfolios = sortPortfolios(
             provider.portfolios, context.watch<PortfolioSortNotifier>().sort);

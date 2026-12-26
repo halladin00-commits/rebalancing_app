@@ -62,6 +62,11 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
   final Map<PeriodKey, SettlementResult> _results = {};
   final Set<PeriodKey> _busy = {};
 
+  /// 기간 단위나 환율이 바뀔 때마다 오른다. 그 전에 떠난 계산은 결과를 버린다 —
+  /// 월간을 받는 중에 주간으로 바꾸면 12월 금액이 12주 칸에 들어간다
+  /// (`PeriodKey`는 단위를 모른다).
+  int _gen = 0;
+
   /// 배당 추정 — 고른 기간만 받는다. 수익률과 따로 논다.
   final Map<PeriodKey, DividendEstimate> _dividends = {};
   final Map<PeriodKey, Future<void>> _dividendBusy = {};
@@ -163,16 +168,13 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
   }
 
   /// 환율이 바뀌었을 때 들고 있던 칸을 모두 새 환율로 다시 낸다.
-  Future<void> _refreshAllShown() async {
-    final pf = _pf;
-    if (pf == null) return;
-    final period = _period, rate = _loadedRate;
-    for (final k in {..._busy, ..._results.keys}) {
-      final r = await SettlementService.calculateCached(pf, period, k);
-      // 그 사이 기간 단위나 환율이 또 바뀌었으면 새 계산이 맡는다
-      if (!mounted || period != _period || rate != _loadedRate) return;
-      if (r != null) setState(() => _results[k] = r);
-    }
+  void _refreshAllShown() {
+    // 계산 중이던 칸도 옛 환율로 떠난 것이라 함께 다시 낸다
+    final keys = {..._busy, ..._results.keys}.toList();
+    _gen++;
+    _busy.clear();
+    _loading = false;
+    _compute(keys);
   }
 
   void _onPrices() {
@@ -244,23 +246,35 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     ];
     if (todo.isEmpty) return;
 
-    _busy.addAll(todo);
-    var finished = false;
+    await _compute(todo);
+  }
+
+  /// [keys]를 차례로 계산해 채운다. 그사이 기간 단위나 환율이 바뀌면([_gen])
+  /// 멈춘다 — 새 계산이 이어받는다.
+  Future<void> _compute(List<PeriodKey> keys) async {
+    final pf = _pf;
+    if (pf == null) return;
+    final gen = _gen, period = _period;
+    _busy.addAll(keys);
     final loaderTimer = Timer(const Duration(milliseconds: 350), () {
-      if (!finished && mounted) setState(() => _loading = true);
+      if (mounted && gen == _gen) setState(() => _loading = true);
     });
 
-    for (final k in todo) {
-      final r = await SettlementService.calculateCached(pf, _period, k);
-      if (!mounted) return;
+    for (final k in keys) {
+      final r = await SettlementService.calculateCached(pf, period, k);
+      if (!mounted || gen != _gen) {
+        loaderTimer.cancel();
+        return;
+      }
       setState(() {
         if (r != null) _results[k] = r;
         _busy.remove(k);
       });
     }
-    finished = true;
+
     loaderTimer.cancel();
-    if (mounted) setState(() => _loading = false);
+    // 옆으로 밀어 떠난 계산이 아직 남았으면 그쪽이 끈다
+    if (_busy.isEmpty) setState(() => _loading = false);
   }
 
   /// 고른 기간이 화면 가운데에 오도록 차트를 옮긴다.
@@ -284,6 +298,8 @@ class _PortfolioSettlementScreenState extends State<PortfolioSettlementScreen> {
     if (_period == p) return;
     setState(() {
       _period = p;
+      _gen++;
+      _loading = false;
       _results.clear();
       _busy.clear();
       _dividends.clear();

@@ -321,7 +321,8 @@ class _MainShellState extends State<MainShell> {
               }),
             ),
             const RebalanceTabScreen(),
-            AllSettlementScreen(portfolios: portfolios, jump: _jump),
+            AllSettlementScreen(
+                portfolios: portfolios, jump: _jump, active: _index == 2),
             const MoreScreen(),
           ],
         ),

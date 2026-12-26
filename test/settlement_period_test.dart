@@ -97,6 +97,62 @@ void main() {
     });
   });
 
+  // 2027년 1월 1일(금)은 2026년 53주다. 달력의 해로 잡아 「0주」로 떴다 (2026-12-27).
+  group('해가 바뀌는 주의 이름', () {
+    PeriodKey week(int y, int m, int d) =>
+        SettlementService.weekKeyOf(DateTime(y, m, d));
+
+    test('그 주 목요일이 속한 해의 주차다', () {
+      expect(week(2026, 12, 27), const PeriodKey(2026, 52));
+      for (final d in [28, 29, 30, 31]) {
+        expect(week(2026, 12, d), const PeriodKey(2026, 53), reason: '12/$d');
+      }
+      for (final d in [1, 2, 3]) {
+        expect(week(2027, 1, d), const PeriodKey(2026, 53), reason: '1/$d');
+      }
+      expect(week(2027, 1, 4), const PeriodKey(2027, 1));
+      // 거꾸로 — 12월 말이 새해 1주인 해
+      expect(week(2025, 12, 28), const PeriodKey(2025, 52));
+      expect(week(2025, 12, 29), const PeriodKey(2026, 1));
+      expect(week(2024, 12, 31), const PeriodKey(2025, 1));
+    });
+
+    test('2015~2040년의 모든 날이 제 이름의 주 안에 있다', () {
+      const p = SettlementPeriod.weekly;
+      for (var d = DateTime(2015);
+          d.year <= 2040;
+          d = DateTime(d.year, d.month, d.day + 1)) {
+        final k = SettlementService.weekKeyOf(d);
+        final r = SettlementService.periodRange(p, k);
+        expect(!d.isBefore(r.start) && !d.isAfter(r.end), isTrue,
+            reason: '$d → ${k.year}년 ${k.sub}주 ${r.start}~${r.end}');
+        expect(r.start.weekday, DateTime.monday);
+        expect(k.sub, inInclusiveRange(1, SettlementService.isoWeeksInYear(k.year)),
+            reason: '$d');
+        expect(SettlementService.shiftKey(p, k, 1),
+            SettlementService.weekKeyOf(DateTime(d.year, d.month, d.day + 7)),
+            reason: '$d 다음 주');
+      }
+    });
+
+    test('지금 기간과 고를 수 있는 마지막 주도 같은 이름이다', () {
+      addTearDown(() => SettlementService.debugNow = null);
+      const p = SettlementPeriod.weekly;
+      SettlementService.debugNow = DateTime(2027, 1, 2, 11);
+      expect(SettlementService.currentKey(p), const PeriodKey(2026, 53));
+      expect(SettlementService.maxSub(p, 2026), 53);
+      expect(SettlementService.currentKey(SettlementPeriod.monthly),
+          const PeriodKey(2027, 1));
+      expect(SettlementService.maxSub(SettlementPeriod.monthly, 2027), 1);
+      expect(SettlementService.maxSub(SettlementPeriod.monthly, 2026), 12);
+
+      SettlementService.debugNow = DateTime(2025, 12, 30, 11);
+      expect(SettlementService.currentKey(p), const PeriodKey(2026, 1));
+      expect(SettlementService.maxSub(p, 2026), 1);
+      expect(SettlementService.maxSub(p, 2025), 52);
+    });
+  });
+
   group('미래 기간 판정', () {
     test('다음 해는 미래다', () {
       final next = DateTime.now().year + 1;
