@@ -30,13 +30,16 @@ class WhatsNew {
   /// 2026-12-15: 1.5.0 장 마감 · 허용 편차 알림으로 바꿨다. 알림은 가 볼
   /// 화면이 없고 기본으로 켜진다 — 「켜져 있다 · 끄려면 여기」를 공지사항의
   /// 「알림 설정 보기」 버튼이 알린다.
-  static const current = 'market_alerts_2026_12';
+  ///
+  /// 2026-12-27: 1.6.0 자산군 묶기로 바꿨다. 묶는 곳이 포트폴리오 메뉴(⋮) 안이라
+  /// 알려 줘야 찾는다 — 공지사항의 「종목 묶으러 가기」가 그 화면까지 연다.
+  static const current = 'asset_groups_2026_12';
 
   /// 띠가 알리는 판. 띠를 누르면 **공지사항이 이 판을 펼친 채** 열리고, 그
   /// 판 카드의 버튼으로 기능까지 간다(2026-12-09 사용자 제안). 띠에는 설명
   /// 자리가 없어서, 바로 기능으로 보내면 그 판의 「바뀐 것」을 아무도 못 본다
   /// (1.4.0의 평단가 이동평균법이 그랬다). [current]와 같이 바꾼다.
-  static const version = '1.5.0';
+  static const version = '1.6.0';
 
   static const _seenKey = 'whats_new_seen_v1';
 
@@ -138,7 +141,7 @@ class _WhatsNewCardState extends State<WhatsNewCard> {
                     alignment: Alignment.centerLeft,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(l10n.whatsNewMarketAlerts,
+                      child: Text(l10n.whatsNewAssetGroups,
                           maxLines: 1,
                           style: TextStyle(
                               fontSize: 13.5,

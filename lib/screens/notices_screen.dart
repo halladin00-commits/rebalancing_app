@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../app_info.dart';
 import '../main.dart';
+import '../models/portfolio.dart';
 import '../services/release_notes.dart';
 import '../theme/design_system.dart';
 import '../utils/date_label.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/list_card.dart';
+import '../widgets/word_text.dart';
 import 'avg_cost_calculator_screen.dart';
 import 'main_shell.dart';
 import 'notification_settings_screen.dart';
+import 'portfolio_detail_screen.dart';
 
 /// 공지사항 — 판마다 무엇이 바뀌었나 (2026-12-08 사용자 요청).
 ///
@@ -240,7 +244,85 @@ class _ReleaseCardState extends State<_ReleaseCard> {
         // 결산은 탭이다 — 공지사항을 닫고 셸에서 그 탭으로 옮긴다
         nav.popUntil((r) => r.isFirst);
         MainShell.tabRequest.value = MainShell.settlementTab;
+      case ReleaseAction.groupItems:
+        _openGrouping(context);
     }
+  }
+
+  /// 「종목 묶으러 가기」 — 묶는 화면(종목 정리)까지 바로 간다.
+  ///
+  /// 묶기는 포트폴리오마다 한다. 하나면 묻지 않고 열고, 여럿이면 고르게 한다.
+  /// 묶을 종목이 아직 없으면 자산 탭으로 — 종목부터 넣어야 한다.
+  Future<void> _openGrouping(BuildContext context) async {
+    final nav = Navigator.of(context);
+    final pfs = [
+      for (final p in context.read<PortfolioProvider>().portfolios)
+        if (p.items.any((i) => !i.isCash)) p
+    ];
+    var id = pfs.isEmpty ? null : pfs.first.id;
+    if (pfs.length > 1) {
+      id = await _pickPortfolio(context, pfs);
+      if (id == null) return; // 고르지 않고 닫았다
+    }
+    final portfolioId = id;
+    nav.popUntil((r) => r.isFirst);
+    MainShell.tabRequest.value = MainShell.assetsTab;
+    if (portfolioId == null) return;
+    nav.push(MaterialPageRoute(
+        builder: (_) =>
+            PortfolioDetailScreen(portfolioId: portfolioId, organize: true)));
+  }
+
+  Future<String?> _pickPortfolio(BuildContext context, List<Portfolio> pfs) {
+    final isKo = Localizations.localeOf(context).languageCode == 'ko';
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: context.cardBg,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(isKo ? '어느 포트폴리오를 묶을까요?' : 'Which portfolio?',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: context.textPrimary)),
+              ),
+              for (final p in pfs)
+                InkWell(
+                  onTap: () => Navigator.pop(ctx, p.id),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 13),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: context.textPrimary)),
+                      ),
+                      const SizedBox(width: 10),
+                      Icon(Icons.chevron_right,
+                          size: 20, color: context.textTertiary),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _bullet(BuildContext context, String item) {
@@ -256,7 +338,7 @@ class _ReleaseCardState extends State<_ReleaseCard> {
         children: [
           Text('•', style: style.copyWith(color: context.textTertiary)),
           const SizedBox(width: 7),
-          Expanded(child: Text(item, style: style)),
+          Expanded(child: WordText(item, style: style)),
         ],
       ),
     );

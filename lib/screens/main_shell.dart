@@ -29,6 +29,9 @@ import 'more_screen.dart';
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
+  /// 자산 탭 번호.
+  static const assetsTab = 0;
+
   /// 결산 탭 번호.
   static const settlementTab = 2;
 

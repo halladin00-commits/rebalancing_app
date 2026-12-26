@@ -1255,9 +1255,9 @@
   },
   "whatsNewDismiss": "닫기",
   "whatsNewLabel": "새 기능",
-  "whatsNewMarketAlerts": "장 마감 · 허용 편차 알림",
-  "@whatsNewMarketAlerts": {
-    "description": "업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠(1.5.0). 누르면 공지사항이 그 판을 펼친 채 열린다. 한 줄에 들어가야 한다."
+  "whatsNewAssetGroups": "종목을 자산군으로 묶기",
+  "@whatsNewAssetGroups": {
+    "description": "업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠(1.6.0). 누르면 공지사항이 그 판을 펼친 채 열린다. 한 줄에 들어가야 한다."
   },
   "noticesCurrent": "지금 쓰는 판",
   "avgCalcTitle": "물타기 · 평단가 계산기",

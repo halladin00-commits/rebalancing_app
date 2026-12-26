@@ -1686,7 +1686,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewLabel => 'New';
 
   @override
-  String get whatsNewMarketAlerts => 'Market close & tolerance alerts';
+  String get whatsNewAssetGroups => 'Group holdings by asset class';
 
   @override
   String get noticesCurrent => 'Your version';

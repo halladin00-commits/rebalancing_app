@@ -2858,11 +2858,11 @@ abstract class AppLocalizations {
   /// **'새 기능'**
   String get whatsNewLabel;
 
-  /// 업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠(1.5.0). 누르면 공지사항이 그 판을 펼친 채 열린다. 한 줄에 들어가야 한다.
+  /// 업데이트 뒤 자산 화면에 한 번 뜨는 「새 기능」 띠(1.6.0). 누르면 공지사항이 그 판을 펼친 채 열린다. 한 줄에 들어가야 한다.
   ///
   /// In ko, this message translates to:
-  /// **'장 마감 · 허용 편차 알림'**
-  String get whatsNewMarketAlerts;
+  /// **'종목을 자산군으로 묶기'**
+  String get whatsNewAssetGroups;
 
   /// No description provided for @noticesCurrent.
   ///

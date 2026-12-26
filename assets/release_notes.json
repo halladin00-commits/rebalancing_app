@@ -1,5 +1,72 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12",
+    "action": "group_items",
+    "ko": {
+      "title": "종목을 자산군으로 묶기",
+      "button": "종목 묶으러 가기",
+      "sections": [
+        {
+          "emoji": "✨",
+          "name": "새로워진 것",
+          "items": [
+            "자산군 묶기: 종목을 주식 · 채권처럼 묶어, 묶음의 비중으로 리밸런싱합니다. 포트폴리오 메뉴(⋮)의 「종목 정리 · 묶기」에서 묶습니다",
+            "묶음 안 비중과 허용 편차는 묶음마다 따로 정합니다. 묶거나 풀어도 종목의 목표 비중은 그대로입니다"
+          ]
+        },
+        {
+          "emoji": "🔧",
+          "name": "바뀐 것",
+          "items": [
+            "결산의 시작 금액을 그 기간 직전 거래일의 종가로 바꿨습니다. 빠져 있던 첫 거래일 등락이 들어가면서 지난 결산의 숫자도 조금 달라집니다",
+            "긴 종목 이름은 두 줄로 보여 줍니다"
+          ]
+        },
+        {
+          "emoji": "🐞",
+          "name": "고친 것",
+          "items": [
+            "거래를 적어도 결산이 바로 바뀌지 않던 문제",
+            "추가 입금이나 예수금으로 살 때 「더 필요」가 잘못 뜨던 문제",
+            "오늘 넣은 종목이 「결산 제외」로 나오던 문제",
+            "시세를 못 받아도 시세 시각이 바뀌던 문제",
+            "백업을 복원한 뒤에도 전의 「되돌리기」가 남아 있던 문제"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "title": "Group holdings by asset class",
+      "button": "Start grouping",
+      "sections": [
+        {
+          "emoji": "✨",
+          "name": "New",
+          "items": [
+            "Group holdings (stocks, bonds…) and rebalance by group: open a portfolio, then ⋮ › Organize & group",
+            "Each group has its own weights and tolerance. Grouping keeps each holding's target"
+          ]
+        },
+        {
+          "emoji": "🔧",
+          "name": "Changed",
+          "items": [
+            "Returns now start from the last close before the period. The first trading day's move used to be left out, so past figures change slightly"
+          ]
+        },
+        {
+          "emoji": "🐞",
+          "name": "Fixed",
+          "items": [
+            "Returns not updating after a recorded trade",
+            "\"Need more\" shown when a deposit or cash covers the buys"
+          ]
+        }
+      ]
+    }
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12",
     "action": "notif_settings",

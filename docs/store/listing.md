@@ -1,4 +1,4 @@
-# Play Console 스토어 등록정보 (v1.5.0 — 출시 준비 2026-12-15)
+# Play Console 스토어 등록정보 (v1.6.0 — 출시 준비 2026-12-27)
 
 지금 스토어에 올라가 있는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
@@ -36,30 +36,36 @@ Play Console 「출시 노트」 칸에 상자째 붙입니다. `<ko-KR>` 같은
 
 ```
 <ko-KR>
-v1.5.0 — 장 마감 · 허용 편차 알림
+v1.6.0 — 종목을 자산군으로 묶기
 
 ✨ 새로워진 것
-• 장 마감 알림: 국내장 · 미국장이 끝나면 내 종목의 그날 수익률을 알려 드립니다. 앱을 열지 않아도 옵니다
-• 국내장은 오후 4시쯤, 미국장은 아침 9시쯤 옵니다. 장이 쉰 날은 보내지 않고, 절전 상태에 따라 조금 늦을 수 있습니다
-• 허용 편차 알림: 비중이 허용 범위를 새로 벗어나면 장이 끝난 뒤 그날 한 번 알려 드립니다. 누르면 그 포트폴리오의 리밸런싱 화면이 열립니다. 이미 벗어나 있던 종목은 처음에 한 번 알려 드립니다
-• 알림의 「그만 받기」는 그 알림만 끕니다. 더보기에서 다시 켤 수 있습니다
-• 알림을 누르거나 앱으로 돌아오면 시세를 새로 받습니다
+• 자산군 묶기: 종목을 주식 · 채권처럼 묶어, 묶음의 비중으로 리밸런싱합니다. 포트폴리오 메뉴(⋮)의 「종목 정리 · 묶기」에서 묶습니다
+• 묶음 안 비중과 허용 편차는 묶음마다 따로 정합니다. 묶거나 풀어도 종목의 목표 비중은 그대로입니다
 
 🔧 바뀐 것
-• 앱 알림을 하나라도 켜 두셨다면 새 알림 둘도 켜진 채로 시작합니다
+• 결산의 시작 금액을 그 기간 직전 거래일의 종가로 바꿨습니다. 빠져 있던 첫 거래일 등락이 들어가면서 지난 결산의 숫자도 조금 달라집니다
+• 긴 종목 이름은 두 줄로 보여 줍니다
+
+🐞 고친 것
+• 거래를 적어도 결산이 바로 바뀌지 않던 문제
+• 추가 입금이나 예수금으로 살 때 「더 필요」가 잘못 뜨던 문제
+• 오늘 넣은 종목이 「결산 제외」로 나오던 문제
+• 시세를 못 받아도 시세 시각이 바뀌던 문제
+• 백업을 복원한 뒤에도 전의 「되돌리기」가 남아 있던 문제
 </ko-KR>
 <en-US>
-v1.5.0 — Market close & tolerance alerts
+v1.6.0 — Group holdings by asset class
 
 ✨ New
-• Market close alerts: your holdings' daily return after the Korean or US close, app open or not
-• 30 min after the close (9 AM if at night). None on holidays; battery saving may delay them
-• Tolerance alerts: once after the close when a holding first leaves its tolerance. Tap to rebalance
-• "Stop these" turns off only that alert (back on in More)
-• Prices refresh when you return to the app
+• Group holdings (stocks, bonds…) and rebalance by group: open a portfolio, then ⋮ › Organize & group
+• Each group has its own weights and tolerance. Grouping keeps each holding's target
 
 🔧 Changed
-• Both start on if any app reminder was on
+• Returns now start from the last close before the period. The first trading day's move used to be left out, so past figures change slightly
+
+🐞 Fixed
+• Returns not updating after a recorded trade
+• "Need more" shown when a deposit or cash covers the buys
 </en-US>
 ```
 
@@ -67,10 +73,10 @@ v1.5.0 — Market close & tolerance alerts
   고칠 때는 JSON을 고치고 `python tools/release_notes.py`로 이 상자를 다시 만듭니다.
   상자를 손으로 고치면 `check_listing.py`가 잡습니다.
 - **「바뀐 것」을 빼지 않습니다.** 쓰던 분의 숫자가 어제와 달라지는 변경은 적어 두지 않으면 버그로 읽힙니다.
-- v1.5.0: 「바뀐 것」(새 알림이 켜진 채로 시작)은 꼭 남깁니다. 기본으로 켜되 몰래 켜지는 않는다는
-  조건입니다(docs/DECISIONS.md 2026-12-10).
-- 영어는 500자에 맞추느라 「이미 벗어나 있던 종목은 처음 한 번」을 뺐습니다.
-- 업데이트한 분에게는 첫 화면에 「새 기능 · 장 마감 · 허용 편차 알림」 띠가 한 번 뜹니다.
+- v1.6.0: 「바뀐 것」의 결산 줄은 꼭 남깁니다. 업데이트하면 지난 결산의 숫자가 달라지는 까닭이
+  여기에만 적혀 있습니다(docs/DECISIONS.md 2026-12-26).
+- 영어는 500자에 맞추느라 이름 두 줄과 「고친 것」 셋(결산 제외 · 시세 시각 · 복원 뒤 되돌리기)을 뺐습니다.
+- 업데이트한 분에게는 첫 화면에 「새 기능 · 종목을 자산군으로 묶기」 띠가 한 번 뜹니다.
 
 ---
 
@@ -136,6 +142,8 @@ v1.5.0 — Market close & tolerance alerts
 
 • 종목마다 목표 비중을 정해 두면, 지금 비중이 얼마나 벗어났는지 보여줍니다
 • 허용 편차를 넘어선 종목만 조정 대상으로 잡습니다
+• 종목을 주식·채권 같은 자산군으로 묶고, 묶음의 비중으로 리밸런싱할 수 있습니다
+• 묶음 안 비중과 허용 편차는 묶음마다 따로 정합니다
 • 무엇을 몇 주 사고팔면 되는지 그대로 알려드립니다
 • 환율과 거래 수수료를 반영해 계산합니다
 • 추가로 넣을 돈이나 뺄 돈이 있어도 그에 맞춰 계산합니다
@@ -271,6 +279,8 @@ Covers listings in Korea and the United States.
 
 • Set a target weight per holding and see how far each one has drifted
 • Only holdings past your tolerance are flagged — small drift is left alone
+• Group holdings by asset class, such as stocks and bonds, and rebalance by group
+• Each group has its own weights and tolerance for the holdings inside it
 • Get the actual number of shares to buy or sell
 • Exchange rates and trading fees are built into the math
 • Putting money in or taking some out? The plan is calculated around it

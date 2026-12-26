@@ -20,7 +20,7 @@ void main() {
         home: Scaffold(body: child),
       );
 
-  const title = '장 마감 · 허용 편차 알림';
+  const title = '종목을 자산군으로 묶기';
 
   group('누구에게 띄우나', () {
     test('새로 깐 기기(온보딩 전)는 본 것으로 친다', () async {
@@ -106,7 +106,7 @@ void main() {
         ),
       ));
       await t.pumpAndSettle();
-      final label = find.text(lang == 'ko' ? title : 'Market close & tolerance alerts');
+      final label = find.text(lang == 'ko' ? title : 'Group holdings by asset class');
       expect(label, findsOneWidget);
       final p = t.renderObject<RenderParagraph>(label);
       expect(p.didExceedMaxLines, isFalse, reason: '$lang: 글이 잘렸다');

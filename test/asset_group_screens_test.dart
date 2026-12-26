@@ -102,8 +102,8 @@ void main() {
     return provider;
   }
 
-  /// 두 줄까지 쓰는 종목 이름 — 글자 사이에 이음 문자가 들어가서 `find.text`로는
-  /// 못 찾는다.
+  /// 두 줄까지 쓰는 종목 이름 — 띄어쓰기 하나가 줄바꿈으로 바뀔 수 있어
+  /// `find.text`로는 못 찾는다.
   Finder named(String name) => find
       .byWidgetPredicate((w) => w is WordText && w.text == name, description: name);
 

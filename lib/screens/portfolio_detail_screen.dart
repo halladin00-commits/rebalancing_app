@@ -44,7 +44,13 @@ import '../utils/date_label.dart';
 
 class PortfolioDetailScreen extends StatefulWidget {
   final String portfolioId;
-  const PortfolioDetailScreen({super.key, required this.portfolioId});
+
+  /// 열자마자 「종목 정리」를 위에 띄운다 — 공지사항의 「종목 묶으러 가기」.
+  /// 정리를 마치면 묶인 목록이 보이는 이 화면으로 돌아온다.
+  final bool organize;
+
+  const PortfolioDetailScreen(
+      {super.key, required this.portfolioId, this.organize = false});
   @override
   State<PortfolioDetailScreen> createState() => _PortfolioDetailScreenState();
 }
@@ -75,6 +81,11 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoRefreshIfStale());
     // 「되돌리기」를 낼지 미리 알아 둔다 — 팝업은 열리는 순간 항목이 정해진다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncUndoForCurrent());
+    if (widget.organize) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openOrganize(widget.portfolioId);
+      });
+    }
     _loadHistory();
   }
 
@@ -424,18 +435,8 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
               builder: (_) => TargetWeightsScreen(portfolioId: pf.id)),
         );
       }),
-      MenuAction(Icons.account_tree_outlined, l10n.reorderItems, () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => OrganizeItemsScreen(
-              portfolioId: pf.id,
-              onEdit: (p, item) => _showItemForm(p, item),
-              onDelete: _showDeleteConfirm,
-            ),
-          ),
-        );
-      }),
+      MenuAction(Icons.account_tree_outlined, l10n.reorderItems,
+          () => _openOrganize(pf.id)),
       MenuAction(Icons.tune, l10n.portfolioSettings, () => _showSettings(pf)),
 
       MenuSection(l10n.menuGroupData),
@@ -457,6 +458,19 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
         if (gone && context.mounted) Navigator.pop(context);
       }, danger: true),
     ];
+  }
+
+  void _openOrganize(String portfolioId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OrganizeItemsScreen(
+          portfolioId: portfolioId,
+          onEdit: (p, item) => _showItemForm(p, item),
+          onDelete: _showDeleteConfirm,
+        ),
+      ),
+    );
   }
 
   void _syncUndoForCurrent() {

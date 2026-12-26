@@ -54,7 +54,10 @@ abstract final class ReleaseAction {
   /// 결산 탭.
   static const settlement = 'settlement';
 
-  static const all = [notifSettings, avgCalc, settlement];
+  /// 종목 정리 — 종목을 자산군으로 묶는 화면.
+  static const groupItems = 'group_items';
+
+  static const all = [notifSettings, avgCalc, settlement, groupItems];
 }
 
 /// 한 언어로 쓴 한 판의 내용 — 제목 한 줄과 묶음(새로워진 것 · 바뀐 것 …).

@@ -9,10 +9,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:rebalancing_app/app_info.dart';
 import 'package:rebalancing_app/l10n/app_localizations.dart';
 import 'package:rebalancing_app/main.dart';
+import 'package:rebalancing_app/models/portfolio.dart';
+import 'package:rebalancing_app/screens/main_shell.dart';
 import 'package:rebalancing_app/screens/notices_screen.dart';
+import 'package:rebalancing_app/screens/organize_items_screen.dart';
+import 'package:rebalancing_app/screens/portfolio_detail_screen.dart';
 import 'package:rebalancing_app/services/release_notes.dart';
 import 'package:rebalancing_app/widgets/list_card.dart';
 import 'package:rebalancing_app/widgets/whats_new_card.dart';
+import 'package:rebalancing_app/widgets/word_text.dart';
 
 /// 더보기 「공지사항」 — 판마다 바뀐 것 (2026-12-08 사용자 요청).
 ///
@@ -41,6 +46,11 @@ void main() {
   }
 
   List<int> ver(String v) => v.split('.').map(int.parse).toList();
+
+  /// 원고 한 줄 — 낱말 단위로 줄을 바꾸느라 그린 글에는 줄바꿈이 들어 있다.
+  Finder bullet(String item) => find.byWidgetPredicate(
+      (w) => w is WordText && w.text == item,
+      description: item);
 
   group('기능 버튼', () {
     test('버튼은 아는 곳으로만, 두 언어 다 글자가 있다', () {
@@ -164,18 +174,18 @@ void main() {
 
       expect(find.text('v${all.first.version}'), findsOneWidget);
       expect(find.text('지금 쓰는 판'), findsOneWidget);
-      expect(find.text(latest.sections.first.items.first), findsOneWidget);
+      expect(bullet(latest.sections.first.items.first), findsOneWidget);
       expect(find.text(prev.title), findsOneWidget);
-      expect(find.text(prev.sections.first.items.first), findsNothing,
+      expect(bullet(prev.sections.first.items.first), findsNothing,
           reason: '지난 판은 제목만');
 
       await t.tap(find.text(prev.title));
       await t.pumpAndSettle();
-      expect(find.text(prev.sections.first.items.first), findsOneWidget);
+      expect(bullet(prev.sections.first.items.first), findsOneWidget);
 
       await t.tap(find.text(latest.title));
       await t.pumpAndSettle();
-      expect(find.text(latest.sections.first.items.first), findsNothing,
+      expect(bullet(latest.sections.first.items.first), findsNothing,
           reason: '펼친 것은 다시 누르면 접힌다');
     });
 
@@ -183,16 +193,16 @@ void main() {
       final all = notes();
       final target = all[1];
       await pump(t, openVersion: target.version);
-      expect(find.text(target.textFor('ko').sections.first.items.first),
+      expect(bullet(target.textFor('ko').sections.first.items.first),
           findsOneWidget);
-      expect(find.text(all.first.textFor('ko').sections.first.items.first),
+      expect(bullet(all.first.textFor('ko').sections.first.items.first),
           findsNothing,
           reason: '띠가 가리킨 판만 펼친다');
     });
 
     testWidgets('원고에 없는 판을 가리키면 맨 위 판을 펼친다', (t) async {
       await pump(t, openVersion: '0.0.1');
-      expect(find.text(notes().first.textFor('ko').sections.first.items.first),
+      expect(bullet(notes().first.textFor('ko').sections.first.items.first),
           findsOneWidget);
     });
 
@@ -203,7 +213,7 @@ void main() {
       final label = withButton.textFor('ko').button!;
       expect(find.text(label), findsOneWidget);
       final firstItem =
-          find.text(withButton.textFor('ko').sections.first.items.first);
+          bullet(withButton.textFor('ko').sections.first.items.first);
       expect(t.getTopLeft(find.text(label)).dy,
           lessThan(t.getTopLeft(firstItem).dy),
           reason: '버튼이 내용보다 위');
@@ -249,6 +259,122 @@ void main() {
         expect(t.takeException(), isNull);
       });
     }
+  });
+
+  // 1.6.0 — 묶는 곳이 포트폴리오 메뉴(⋮) 안이라, 버튼이 그 화면까지 연다
+  group('「종목 묶으러 가기」', () {
+    PortfolioItem item(String id) => PortfolioItem(
+        id: id,
+        name: '종목$id',
+        ticker: id,
+        market: 'KR',
+        targetWeight: 50,
+        shares: 10,
+        currentPrice: 10000,
+        avgPrice: 10000,
+        previousClose: 10000);
+    Portfolio pf(String id, String name, {bool empty = false}) => Portfolio(
+        id: id, name: name, items: empty ? [] : [item('${id}1'), item('${id}2')]);
+
+    /// 첫 화면 → 공지사항(그 판을 펼쳐서) → 버튼.
+    Future<void> press(WidgetTester t, List<Portfolio> pfs) async {
+      SharedPreferences.setMockInitialValues({'locale': 'ko'});
+      t.view.devicePixelRatio = 1.0;
+      t.view.physicalSize = const Size(390, 1200);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(() => MainShell.tabRequest.value = null);
+      final provider = PortfolioProvider();
+      await t.runAsync(() async {
+        for (final p in pfs) {
+          await provider.addPortfolio(p);
+        }
+      });
+      final note = notes().firstWhere((n) => n.action == ReleaseAction.groupItems);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: provider),
+          ChangeNotifierProvider(create: (_) => PnlColorNotifier()),
+        ],
+        child: MaterialApp(
+          locale: const Locale('ko'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => NoticesScreen(
+                          notes: Future.value(notes()),
+                          openVersion: note.version))),
+              child: const Text('첫 화면'),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('첫 화면'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(note.textFor('ko').button!));
+      await t.pumpAndSettle();
+    }
+
+    /// 시세를 받던 것 · 스낵바가 시험 뒤에 남지 않게.
+    Future<void> close(WidgetTester t) async {
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('포트폴리오가 하나면 바로 「종목 정리」, 마치면 그 포트폴리오', (t) async {
+      await press(t, [pf('a', '연금저축')]);
+      expect(
+          t.widget<OrganizeItemsScreen>(find.byType(OrganizeItemsScreen)).portfolioId,
+          'a');
+      await t.tap(find.text('완료'));
+      await t.pumpAndSettle();
+      expect(find.byType(OrganizeItemsScreen), findsNothing);
+      expect(find.byType(PortfolioDetailScreen), findsOneWidget);
+      expect(MainShell.tabRequest.value, MainShell.assetsTab,
+          reason: '뒤로 나가면 자산 탭이어야 한다');
+      await t.tap(find.byTooltip('뒤로'));
+      await t.pumpAndSettle();
+      expect(find.text('첫 화면'), findsOneWidget, reason: '공지사항은 닫혔다');
+      await close(t);
+    });
+
+    testWidgets('여럿이면 고르게 하고, 종목이 없는 포트폴리오는 안 보인다', (t) async {
+      await press(t, [
+        pf('a', '연금저축'),
+        pf('b', 'ISA'),
+        pf('c', '빈 계좌', empty: true),
+      ]);
+      expect(find.text('어느 포트폴리오를 묶을까요?'), findsOneWidget);
+      expect(find.text('빈 계좌'), findsNothing);
+      await t.tap(find.text('ISA'));
+      await t.pumpAndSettle();
+      expect(
+          t.widget<OrganizeItemsScreen>(find.byType(OrganizeItemsScreen)).portfolioId,
+          'b');
+      await close(t);
+    });
+
+    testWidgets('고르지 않고 닫으면 공지사항에 그대로', (t) async {
+      await press(t, [pf('a', '연금저축'), pf('b', 'ISA')]);
+      await t.tapAt(const Offset(200, 20));
+      await t.pumpAndSettle();
+      expect(find.text('어느 포트폴리오를 묶을까요?'), findsNothing);
+      expect(find.byType(NoticesScreen), findsOneWidget);
+      expect(MainShell.tabRequest.value, isNull);
+      await close(t);
+    });
+
+    testWidgets('묶을 종목이 없으면 자산 탭으로', (t) async {
+      await press(t, [pf('a', '빈 계좌', empty: true)]);
+      expect(find.text('첫 화면'), findsOneWidget);
+      expect(find.byType(OrganizeItemsScreen), findsNothing);
+      expect(MainShell.tabRequest.value, MainShell.assetsTab);
+      await close(t);
+    });
   });
 
   test('더보기 — 공지사항은 판별 내역, 투자 유의 문구는 따로 한 줄', () {
