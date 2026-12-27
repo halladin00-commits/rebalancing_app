@@ -8,8 +8,10 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
+import androidx.lifecycle.Observer
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequest
+import androidx.work.Operation
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import dev.fluttercommunity.workmanager.BackgroundWorker
@@ -77,7 +79,7 @@ internal object MarketCloseAlarm {
      * 알람이 울렸다 — 깨우기를 급한 작업으로 돌린다. 무엇을 알릴지, 이미 알렸는지는 다트가 다시 본다.
      *
      * 하루 뒤로 먼저 걸어 둔다. 다트가 다음 장을 적으면 바로 그 시각으로 바뀌고, 다트가 끝까지 못
-     * 돌았으면 내일 다시 울린다 — 사슬이 끊기지 않는다.
+     * 돌았으면 내일 다시 울린다 — 사슬이 끊기지 않는다. [done]은 작업을 맡긴 뒤에 불린다.
      */
     fun fire(market: String, session: String, done: () -> Unit) {
         set(market, session, System.currentTimeMillis() + DAY_MS)
@@ -100,10 +102,16 @@ internal object MarketCloseAlarm {
                 }
             }
             .build()
-        WorkManager.getInstance(app)
+        val state = WorkManager.getInstance(app)
             .enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
-            .result
-            .addListener({ done() }, { it.run() })
+            .state
+        state.observeForever(object : Observer<Operation.State> {
+            override fun onChanged(value: Operation.State) {
+                if (value is Operation.State.IN_PROGRESS) return
+                state.removeObserver(this)
+                done()
+            }
+        })
     }
 
     /** 다트가 적은 값대로 [market]의 알람을 맞춘다. 값이 없으면 지운다. */
