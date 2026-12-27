@@ -1,4 +1,4 @@
-# Play Console 스토어 등록정보 (v1.6.0 — 설명은 2026-12-27에 다시 씀)
+# Play Console 스토어 등록정보 (출시 노트는 v1.6.0 · 설명은 다음 판과 같이 붙일 것)
 
 스토어에 올리는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
@@ -175,7 +175,7 @@ v1.6.0 — Group holdings by asset class
 ■ 알림
 
 • 국내장은 오후 4시쯤, 미국장은 다음 날 아침 9시쯤 내 종목의 그날 수익률을 알려드립니다
-• 앱을 열지 않아도 옵니다. 폰이 절전 모드일 때는 늦거나 오지 않을 수 있습니다
+• 앱을 열지 않아도 옵니다. 폰이 절전 모드일 때는 조금 늦을 수 있습니다
 • 비중이 허용 범위를 새로 벗어나면 그날 한 번 알려드립니다
 • 정해 둔 날에 리밸런싱을 점검할 때라고 알려드립니다
 • 주·월·분기·연이 끝나면 결산이 나왔다고 알려드립니다
@@ -216,10 +216,8 @@ v1.6.0 — Group holdings by asset class
   - 「전체 비중이 한눈에」: 계좌를 합친 비중 화면은 없습니다. 합계 금액만 있습니다.
   - 점검일 · 결산 알림에 「비중이 얼마나」 「수익률을」: 두 알림에는 숫자가 없습니다.
   - 「기기 안에만 저장」: 폰의 Google 백업에 함께 들어갈 수 있습니다.
-- **절전 모드 문장**은 1.6.0에 맞춘 것입니다. 절전 모드에서도 알림이 오게 고친 코드는
-  2026-12-27에 만들어 뒀고, **그 판을 내는 날** 두 문장을 같이 바꿉니다.
-  - 한국어: 「앱을 열지 않아도 옵니다. 폰이 절전 모드일 때는 조금 늦을 수 있습니다」
-  - 영어: 「…, even with the app closed (battery saver can delay it)」
+- **이 설명은 1.6.0 다음 판과 같이 붙입니다** (2026-12-27 사용자 결정). 절전 모드 문장을
+  그 판에 맞춰 두었기 때문에 먼저 붙이면 안 됩니다. 1.6.0은 절전 모드에서 알림이 안 옵니다.
 
 ## 스크린샷
 
@@ -326,7 +324,7 @@ Covers listings in Korea and the United States.
 
 ■ Alerts
 
-• After the Korean or US market closes, see your holdings' return for the day, even with the app closed (battery saver can delay or block it)
+• After the Korean or US market closes, see your holdings' return for the day, even with the app closed (battery saver can delay it)
 • Hear once on the day a holding first drifts past your tolerance
 • Get a reminder to check your weights on the days you pick
 • Hear when your weekly, monthly, quarterly or yearly returns are ready
