@@ -1,6 +1,6 @@
-# Play Console 스토어 등록정보 (v1.6.0 — 출시 준비 2026-12-27)
+# Play Console 스토어 등록정보 (v1.6.0 — 설명은 2026-12-27에 다시 씀)
 
-지금 스토어에 올라가 있는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
+스토어에 올리는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
 썼는지 적은 메모입니다.
 
@@ -85,32 +85,47 @@ v1.6.0 — Group holdings by asset class
 ## 앱 이름 (30자 제한)
 
 ```
-리밸런싱 - 포트폴리오 자산배분 계산기
+리밸런싱 - 주식 ETF 포트폴리오 자산배분 계산기
 ```
 
-검색어 넷(리밸런싱·포트폴리오·자산배분·계산기)이 다 들어 있어 손대지 않습니다.
+- **2026-12-27 사용자가 「주식 ETF」를 더했습니다** (28자). 전에는 「리밸런싱 - 포트폴리오
+  자산배분 계산기」였습니다. 검색어 넷(리밸런싱·포트폴리오·자산배분·계산기)은 그대로 있습니다.
+- 폰 홈 화면에 보이는 이름은 「Rebalancing」 그대로입니다. 여기 이름은 스토어에서만 보입니다.
 
 ## 간단한 설명 (80자 제한)
 
 ```
-주식·ETF 리밸런싱 계산기. ISA·연금저축·미국주식 비중과 사고팔 수량, 수익률, 물타기 평단가 계산까지 한 번에
+보유 종목과 목표 비중을 넣으면 무엇을 몇 주 사고팔지 알려드립니다. ISA·IRP·연금저축·미국주식 리밸런싱, 수익률·물타기 평단가 계산까지
 ```
 
-- **2026-11-17 결정: 한 줄 맞춤을 버리고 검색 유입을 택했습니다.** 폰에서
-  세 줄쯤으로 접힙니다.
-- 앱 이름에 없는 단어(주식·ETF·ISA·연금저축·미국주식·비중·수익률)를
-  채웠습니다. 「ISA 리밸런싱」처럼 붙여 치는 검색을 노립니다.
-- 단어를 더 넣지 않습니다. 검색어만 늘어놓으면 Play 정책 위반입니다.
-  「무료」 같은 가격 홍보도 못 씁니다.
+- **2026-12-27 사용자가 다시 썼습니다.** 무엇을 해 주는 앱인지부터 말하고, 검색어(ISA·IRP·
+  연금저축·미국주식·수익률·물타기)는 뒤에 둡니다. 전에는 검색어를 앞에서부터 늘어놓았습니다.
+- 처음 안은 「목표 비중만 정하면…」이었는데, 보유 종목과 수량도 넣어야 계산되므로 「보유 종목과
+  목표 비중을 넣으면」으로 바꿨습니다.
+- 스토어의 큰 글씨로는 다섯 줄로 접힙니다(`check_listing.py`). 한 줄 맞춤보다 검색 유입을
+  택했습니다(2026-11-17).
+- 79자라 더 넣을 자리가 없습니다. 검색어만 늘어놓으면 Play 정책 위반이고, 「무료」 같은 가격
+  홍보도 못 씁니다.
 - 효과는 Play Console 유입 보고서에서 「스토어 검색」 설치 수 전후로 잽니다.
-- v1.4.0: 끝에 「물타기 평단가 계산까지」 — 계산기 검색어. 앱 이름·스크린샷에는 넣지 않았습니다
-  (2026-12-08 사용자와 정함, docs/DECISIONS.md). 「계산」은 2026-12-09 사용자가 더함 —
-  평단가를 보여 주는 게 아니라 계산해 준다는 뜻이 분명해진다.
 
 ## 자세한 설명 (4000자 제한)
 
 ```
-여러 계좌에 흩어진 주식·ETF 포트폴리오를 한곳에서 보고 리밸런싱합니다. 종목마다 목표 비중을 정해 두면, 시세가 움직여 비중이 밀렸을 때 무엇을 몇 주 사고팔면 되는지 계산해 드립니다. 엑셀을 켤 일이 없어집니다.
+여러 계좌에 흩어진 주식·ETF 포트폴리오를 한곳에서 보고, 계좌마다 처음 정한 자산배분 비중으로 되돌리게 돕는 리밸런싱 앱입니다.
+
+예를 들어 S&P500 50%, 코스피200 30%, 금 20%로 정했는데 S&P500이 올라 56%가 됐다면, 무엇을 몇 주 팔고 무엇을 몇 주 사면 되는지 바로 나옵니다. 그 수량대로 증권사 앱에서 주문하면 됩니다. 엑셀을 켤 일이 없어집니다.
+
+
+■ 리밸런싱 계산
+
+• 종목마다 목표 비중을 정해 두면, 지금 비중이 얼마나 벗어났는지 보여줍니다
+• 허용 편차를 넘어선 종목이 하나라도 생기면, 전체를 목표 비중으로 되돌리는 수량을 계산합니다
+• 종목을 주식·채권 같은 자산군으로 묶고, 묶음의 비중으로 리밸런싱할 수 있습니다
+• 묶음 안 비중과 허용 편차는 묶음마다 따로 정합니다
+• 무엇을 몇 주 사고팔면 되는지 그대로 알려드립니다
+• 환율을 반영해 계산하고, 거래 수수료도 설정에서 켜면 함께 반영합니다
+• 적립식으로 새로 넣을 돈이나 뺄 돈도 금액을 적으면 그에 맞춰 계산합니다
+• 소수점 매매를 하는 계좌는 소수점까지 계산합니다
 
 
 ■ 잔고 캡처로 시작
@@ -131,23 +146,11 @@ v1.6.0 — Group holdings by asset class
 
 ■ 자산 현황
 
-• 위탁계좌·ISA·연금저축·IRP처럼 계좌별로 나눠 관리하고, 합계는 한 화면에서 봅니다
-• 국내·미국 주식 현재가와 환율을 자동으로 받아옵니다
-• 미국 종목도 한글 이름으로 찾습니다
+• 위탁계좌·ISA·연금저축·퇴직연금(IRP)처럼 계좌별로 나눠 관리하고, 합계는 한 화면에서 봅니다
+• 국내주식·미국주식 현재가와 환율을 자동으로 받아옵니다
+• 애플·테슬라 같은 주요 미국 종목은 한글 이름으로도 찾습니다
 • 평가손익과 전일대비를 계좌별·종목별로 확인합니다
 • 자산 추이를 1주부터 1년까지 기간을 바꿔 가며 봅니다
-
-
-■ 리밸런싱 계산
-
-• 종목마다 목표 비중을 정해 두면, 지금 비중이 얼마나 벗어났는지 보여줍니다
-• 허용 편차를 넘어선 종목만 조정 대상으로 잡습니다
-• 종목을 주식·채권 같은 자산군으로 묶고, 묶음의 비중으로 리밸런싱할 수 있습니다
-• 묶음 안 비중과 허용 편차는 묶음마다 따로 정합니다
-• 무엇을 몇 주 사고팔면 되는지 그대로 알려드립니다
-• 환율과 거래 수수료를 반영해 계산합니다
-• 추가로 넣을 돈이나 뺄 돈이 있어도 그에 맞춰 계산합니다
-• 소수점 매매를 하는 계좌는 소수점까지 계산합니다
 
 
 ■ 기간별 결산
@@ -155,12 +158,12 @@ v1.6.0 — Group holdings by asset class
 • 주간·월간·분기·연간 수익률을 기간을 골라 확인합니다
 • 어느 계좌가, 어느 종목이 얼마나 기여했는지 나눠 봅니다
 • 넣고 뺀 돈은 수익률에서 제외해 계산합니다
-• 기간마다 배당이 얼마였는지 따로 보여줍니다 (세전 어림값, 수익률과 별도)
+• 기간마다 배당금·분배금이 얼마였는지 따로 보여줍니다 (세전 어림값, 수익률과 별도)
 
 
 ■ 거래 내역
 
-• 매수·매도를 날짜·수량·단가로 기록하면 보유 수량과 평단가가 자동으로 잡힙니다. 평단가는 증권사와 같은 이동평균법으로 냅니다
+• 매매일지에 적던 매수·매도의 날짜·수량·단가를 넣으면 보유 수량과 평단가가 자동으로 잡힙니다. 평단가는 증권사와 같은 이동평균법으로 냅니다
 • 증권사에서 받은 거래 내역 파일을 올리면 한 번에 들어옵니다
 
 
@@ -171,17 +174,18 @@ v1.6.0 — Group holdings by asset class
 
 ■ 알림
 
-• 국내장·미국장이 끝나면 내 종목의 그날 수익률을 알려드립니다. 앱을 열지 않아도 옵니다
+• 국내장은 오후 4시쯤, 미국장은 다음 날 아침 9시쯤 내 종목의 그날 수익률을 알려드립니다
+• 앱을 열지 않아도 옵니다. 폰이 절전 모드일 때는 늦거나 오지 않을 수 있습니다
 • 비중이 허용 범위를 새로 벗어나면 그날 한 번 알려드립니다
-• 정해 둔 날에 비중이 얼마나 벌어졌는지 알려드립니다
-• 월·분기·연이 끝나면 그 기간 수익률을 알려드립니다
+• 정해 둔 날에 리밸런싱을 점검할 때라고 알려드립니다
+• 주·월·분기·연이 끝나면 결산이 나왔다고 알려드립니다
 • 알림은 기기 안에서 만들어집니다. 광고나 홍보는 보내지 않습니다
 
 
 ■ 이런 분께
 
 • 자산배분 포트폴리오를 정기적으로 리밸런싱하시는 분
-• 여러 계좌에 나눠 담아 전체 비중이 한눈에 안 들어오는 분
+• 여러 계좌에 나눠 담아 계좌마다 비중을 챙기기 번거로운 분
 • 매도·매수 수량을 매번 계산기나 엑셀로 두드리던 분
 • 물타기 전에 평단가가 얼마나 내려갈지 미리 보고 싶은 분
 • 내 투자가 이번 달·이번 분기에 어땠는지 알고 싶은 분
@@ -189,7 +193,7 @@ v1.6.0 — Group holdings by asset class
 
 ■ 개인정보
 
-• 포트폴리오·거래 내역·평가금액은 기기 안에만 저장됩니다. 서버로 보내지 않습니다
+• 포트폴리오·거래 내역·평가금액은 기기에 저장되고, 앱이 서버로 보내지 않습니다. 폰의 Google 백업을 켜 두셨다면 내 Google 계정에 함께 백업될 수 있습니다
 • 잔고 캡처 이미지도 기기 안에서만 읽습니다
 • 시세 조회에는 종목코드만 보냅니다. 보유 수량이나 금액은 보내지 않습니다
 • 백업·복원으로 기기를 바꿔도 그대로 옮길 수 있고, 백업한 지 오래되면 알려드립니다
@@ -200,8 +204,20 @@ v1.6.0 — Group holdings by asset class
 이 앱은 참고용 계산 도구입니다. 투자 자문이나 매매 중개를 하지 않으며, 주문은 증권사에서 직접 하셔야 합니다. 시세는 외부 공개 데이터를 쓰므로 지연이나 오류가 있을 수 있습니다. 잔고 캡처는 글자를 읽어 옮기는 기능이라 틀리게 읽을 수 있으니, 넣기 전에 확인해 주십시오.
 ```
 
-「잔고 캡처로 시작」을 맨 앞에 둔 이유: 받을지 말지를 가르는 기능입니다.
-손으로 다 넣어야 하는 앱은 거기서 닫습니다.
+- **순서**: 2026-12-27 사용자가 「리밸런싱 계산」을 맨 앞으로 옮겼습니다. 소개 글의 예시가 그대로
+  이어집니다. 「잔고 캡처로 시작」은 바로 다음입니다. 손으로 다 넣어야 하는 앱은 거기서 닫으므로
+  더 뒤로 보내지 않습니다.
+- **쓰지 않는 말** (2026-12-27에 1.6.0 코드와 견주어 사실과 달랐던 것):
+  - 「목표 비중만 정하면」: 보유 종목과 수량도 있어야 계산됩니다.
+  - 「허용 편차를 넘은 종목만 조정」: 하나라도 넘으면 모든 종목을 목표로 되돌립니다.
+  - 「수수료를 반영해」: 처음에는 꺼져 있습니다. 켜야 들어갑니다.
+  - 「미국 종목도 한글 이름으로」: 주요 종목만 됩니다. ETF는 티커나 영어 이름으로 찾습니다.
+  - 「매매일지처럼」: 날짜 · 수량 · 단가만 적습니다. 메모나 매매마다의 손익은 없습니다.
+  - 「전체 비중이 한눈에」: 계좌를 합친 비중 화면은 없습니다. 합계 금액만 있습니다.
+  - 점검일 · 결산 알림에 「비중이 얼마나」 「수익률을」: 두 알림에는 숫자가 없습니다.
+  - 「기기 안에만 저장」: 폰의 Google 백업에 함께 들어갈 수 있습니다.
+- **절전 모드 문장**은 1.6.0에 맞춘 것입니다. 절전 모드에서도 알림이 오게 고친 판을 내면
+  그날 한국어 · 영어를 같이 바꿉니다.
 
 ## 스크린샷
 
@@ -278,11 +294,11 @@ Covers listings in Korea and the United States.
 ■ Rebalancing
 
 • Set a target weight per holding and see how far each one has drifted
-• Only holdings past your tolerance are flagged — small drift is left alone
+• Small drift is left alone. Once one passes your tolerance, the plan brings them all back to target
 • Group holdings by asset class, such as stocks and bonds, and rebalance by group
 • Each group has its own weights and tolerance for the holdings inside it
 • Get the actual number of shares to buy or sell
-• Exchange rates and trading fees are built into the math
+• Exchange rates are built into the math, plus trading fees if you turn them on
 • Putting money in or taking some out? The plan is calculated around it
 • Accounts that trade fractional shares are worked out to the decimal
 
@@ -308,10 +324,10 @@ Covers listings in Korea and the United States.
 
 ■ Alerts
 
-• After the Korean or US market closes, see your holdings' return for the day, even with the app closed
+• After the Korean or US market closes, see your holdings' return for the day, even with the app closed (battery saver can delay or block it)
 • Hear once on the day a holding first drifts past your tolerance
-• On the days you pick, hear how far your weights have drifted
-• When a month, quarter or year closes, hear what that period returned
+• Get a reminder to check your weights on the days you pick
+• Hear when your weekly, monthly, quarterly or yearly returns are ready
 • Alerts are built on your device. Nothing promotional is ever sent
 
 
@@ -325,7 +341,7 @@ Covers listings in Korea and the United States.
 
 ■ Privacy
 
-• Portfolios, transactions and valuations stay on your device. They are never sent to a server
+• Portfolios, transactions and valuations are stored on your device. The app never uploads them, though your phone's Google backup may include them
 • Screenshots you import are read on your device too
 • Fetching prices sends ticker symbols only — never your quantities or amounts
 • Back up and restore to carry everything to a new phone — the app reminds you when a backup is overdue
@@ -335,6 +351,10 @@ Covers listings in Korea and the United States.
 
 This app is a calculator for your own reference. It does not give investment advice and it does not place trades — orders go through your broker. Prices come from public data sources and can be delayed or wrong. Screenshot import reads text from an image and can misread it — check the result before you add it.
 ```
+
+- 2026-12-27에 한국어판과 같은 까닭으로 여섯 줄을 고쳤습니다(허용 편차 · 수수료 · 장 마감 알림 ·
+  점검일 알림 · 결산 알림 · 저장 위치). 이름 · 간단한 설명 · 순서는 그대로입니다.
+- 3,990자라 한 줄만 더해도 넘칩니다. 늘리려면 다른 줄을 줄여야 합니다.
 
 ## Screenshots
 
