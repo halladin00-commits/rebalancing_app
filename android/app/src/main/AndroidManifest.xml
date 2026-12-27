@@ -55,6 +55,18 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- 절전 모드에서도 장 마감 알림을 깨우는 알람(2026-12-27, MarketCloseAlarm.kt).
+             폰을 켰을 때 · 앱을 업데이트했을 때의 신호는 프로세스를 띄우려고 받는다 —
+             뜨면서 RebalancingApplication이 알람을 다시 건다.
+             `test/market_close_alarm_test.dart`가 잡는다. -->
+        <receiver
+            android:exported="false"
+            android:name=".MarketCloseAlarmReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>

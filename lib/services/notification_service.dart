@@ -376,6 +376,15 @@ class NotificationService {
     }
   }
 
+  /// 정기 알림(리밸런싱 점검 · 결산)을 예약하는 방식 — **절전 모드에서도 울린다.**
+  ///
+  /// 예전의 `inexact`는 절전 모드에서 안드로이드가 1년 뒤로 미뤄, 절전 모드를 끄거나
+  /// 앱을 열어야 떴다(2026-12-27 에뮬레이터에서 확인). 이 방식도 권한이 필요 없다 —
+  /// 정각이 아니라 조금 늦을 수 있을 뿐이다. `exact`로 바꾸면 알람 권한이 필요해진다.
+  /// 이미 예약된 알림은 앱을 켤 때 [initialize]가 다시 잡으면서 이 방식이 된다.
+  @visibleForTesting
+  static const scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+
   static Future<void> _schedule(SharedPreferences prefs) async {
     final frequency = prefs.getString(_keyFrequency) ?? 'weekly';
     final day    = prefs.getInt(_keyDay) ?? DateTime.monday;
@@ -409,7 +418,7 @@ class NotificationService {
         nextWeekday(now, day, hour, minute),
         details,
         payload: payloadRebalance,
-        androidScheduleMode: AndroidScheduleMode.inexact,
+        androidScheduleMode: scheduleMode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
@@ -422,7 +431,7 @@ class NotificationService {
         await _plugin.zonedSchedule(
           id, title, body, at, details,
           payload: payloadRebalance,
-          androidScheduleMode: AndroidScheduleMode.inexact,
+          androidScheduleMode: scheduleMode,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
         );
@@ -434,7 +443,7 @@ class NotificationService {
         nextDayOfMonth(now, day, hour, minute),
         details,
         payload: payloadRebalance,
-        androidScheduleMode: AndroidScheduleMode.inexact,
+        androidScheduleMode: scheduleMode,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.dayOfMonthAndTime,
@@ -538,7 +547,7 @@ class NotificationService {
           nextWeekday(now, DateTime.saturday, h, m),
           details,
           payload: '$payloadSettlementPrefix$type',
-          androidScheduleMode: AndroidScheduleMode.inexact,
+          androidScheduleMode: scheduleMode,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
@@ -553,7 +562,7 @@ class NotificationService {
           nextDayOfMonth(now, 1, h, m),
           details,
           payload: '$payloadSettlementPrefix$type',
-          androidScheduleMode: AndroidScheduleMode.inexact,
+          androidScheduleMode: scheduleMode,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: DateTimeComponents.dayOfMonthAndTime,
@@ -569,7 +578,7 @@ class NotificationService {
             nextSpecificDate(_quarterlyMonths[i], 1, h, m),
             details,
             payload: '$payloadSettlementPrefix$type',
-            androidScheduleMode: AndroidScheduleMode.inexact,
+            androidScheduleMode: scheduleMode,
             uiLocalNotificationDateInterpretation:
                 UILocalNotificationDateInterpretation.absoluteTime,
             matchDateTimeComponents: DateTimeComponents.dateAndTime,
@@ -585,7 +594,7 @@ class NotificationService {
           nextSpecificDate(1, 1, h, m),
           details,
           payload: '$payloadSettlementPrefix$type',
-          androidScheduleMode: AndroidScheduleMode.inexact,
+          androidScheduleMode: scheduleMode,
           uiLocalNotificationDateInterpretation:
               UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: DateTimeComponents.dateAndTime,

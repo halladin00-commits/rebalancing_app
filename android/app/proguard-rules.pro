@@ -32,3 +32,7 @@
 -dontwarn com.google.mlkit.vision.text.chinese.**
 -dontwarn com.google.mlkit.vision.text.devanagari.**
 -dontwarn com.google.mlkit.vision.text.japanese.**
+
+# 장 마감 알람 — 저장소가 약하게 붙잡는 listener를 이 자리가 붙들고 있다. 지워지거나 부르는 곳으로
+# 옮겨지면 빌드 · 실행은 멀쩡한데 알람이 다음 장을 안 따라간다.
+-keep class com.xaxavoo.rebalancing.MarketCloseAlarm { *; }

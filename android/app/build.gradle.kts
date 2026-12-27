@@ -87,6 +87,10 @@ dependencies {
     // 한국어 모델은 한글과 로마자·숫자를 같이 읽으므로 이것 하나면 된다.
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
+
+    // 장 마감 알람(MarketCloseAlarm.kt)이 깨우기를 직접 맡긴다. workmanager 플러그인이 이미
+    // 끌고 오는 부품이라 앱 크기는 그대로다 — 플러그인과 **같은 버전**이어야 한다.
+    implementation("androidx.work:work-runtime:2.11.2")
 }
 
 // 플러그인이 끌고 오는 「모델을 앱에 넣는 판」을 뺀다 — 위 Play 서비스 판과

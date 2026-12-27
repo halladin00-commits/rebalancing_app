@@ -19,6 +19,8 @@ import '../theme/design_system.dart';
 /// 무엇을 적는가
 ///   **실제로 보내는 것만 적는다.** 부풀리면 켠 사람이 곧 끄고, 그때는
 ///   시스템 설정에서 꺼 버려서 되돌리기가 더 어렵다.
+///   2026-12-27까지 매달 점검 알림에 「비중이 얼마나 벌어졌는지」, 결산 알림에
+///   「그 기간 수익률이 얼마인지」라고 적었는데, 두 알림에는 숫자가 없다.
 ///
 ///   「광고는 보내지 않는다」를 적는 이유는, 반사적으로 거부하는 가장 큰
 ///   이유가 그것이기 때문이다. 이 앱의 알림은 전부 기기 안에서 만들어져
@@ -60,7 +62,9 @@ class NotificationPrimer extends StatelessWidget {
       // 기본값(40)보다 넓게 쓴다 — 좁을수록 한글이 더 자주 넘어간다.
       insetPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
+      // 작은 폰에 글자를 크게 해 둔 사람은 창이 화면보다 길어진다 — 넘치면
+      // 버튼이 가려지므로 밀어 볼 수 있게 한다.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -104,47 +108,47 @@ class NotificationPrimer extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // **언제**를 작은 줄로 위에 올리고 **무엇**을 아래에 둔다.
-                  // 한 줄에 다 넣으면 좁은 폭에서 「…벌어졌는 / 지」처럼
-                  // 마지막 글자만 넘어가 보기 싫다. 두 줄로 나누면 각 줄이
-                  // 짧아져 어느 기기에서도 안 넘어간다.
-                  // **여섯 줄을 같은 꼴로 맞춘다.**
+                  // 한 줄에 다 넣으면 좁은 폭에서 마지막 글자만 다음 줄로
+                  // 넘어가 보기 싫다. 두 줄로 나누면 각 줄이 짧아진다.
                   //
-                  // 예전에는 위가 「…벌어졌는지」(간접의문)인데 아래가
-                  // 「그 기간 수익률」(명사구)이라 결이 달랐다. 「언제」 줄도
-                  // 하나는 `-에`, 하나는 `-면`으로 갈려 있었다.
+                  // **허용하면 켜지는 네 가지를 빠짐없이 적는다**(몰래 켜지
+                  // 않는다). 알림 설정 화면의 네 칸과 짝이 맞는다.
                   //
-                  // 이제 언제는 다 `-면`, 무엇은 다 `-는지`다.
-                  // 앞의 「이럴 때만 보냅니다」에 그대로 이어 읽힌다.
-                  //
-                  // 1.5.0에 장 마감 · 허용 편차 알림이 생겼다. 새로 설치하면
-                  // 리밸런싱 점검은 매월이라, 허용 편차와 한 줄로 묶었다 —
-                  // 둘 다 비중 이야기다. 켜는 것은 빠짐없이 적는다(몰래 켜지 않는다).
+                  // 「무엇」은 모두 명사로 끝낸다 — 앞의 「이럴 때만 보냅니다」가
+                  // 받는 말이다. 숫자를 주는 것(장 마감 · 허용 편차)과 볼 때가
+                  // 됐다고만 하는 것(점검 · 결산)이 글에서도 갈린다.
                   _point(
                     context,
                     when: isKo ? '장이 끝나면' : 'When the market closes',
                     what: isKo
-                        ? '오늘 얼마나 오르내렸는지'
-                        : 'how your stocks moved today',
+                        ? '내 종목의 그날 수익률'
+                        : "your holdings' return for the day",
+                  ),
+                  const SizedBox(height: 12),
+                  _point(
+                    context,
+                    when: isKo ? '허용 범위를 벗어나면' : 'When out of tolerance',
+                    what: isKo
+                        ? '목표에서 벗어난 종목'
+                        : 'which holding drifted off target',
+                  ),
+                  const SizedBox(height: 12),
+                  _point(
+                    context,
+                    when: isKo ? '매달 1일에' : 'On the 1st of each month',
+                    what: isKo
+                        ? '비중을 점검할 때라는 안내'
+                        : 'a reminder to check your weights',
                   ),
                   const SizedBox(height: 12),
                   _point(
                     context,
                     when: isKo
-                        ? '매달 · 허용 범위를 벗어나면'
-                        : 'Monthly, and when out of tolerance',
+                        ? '주·월·분기·연이 끝나면'
+                        : 'When a week, month, quarter or year ends',
                     what: isKo
-                        ? '비중이 얼마나 벌어졌는지'
-                        : 'how far your weights drifted',
-                  ),
-                  const SizedBox(height: 12),
-                  _point(
-                    context,
-                    when: isKo
-                        ? '월·분기·연이 끝나면'
-                        : 'When a month, quarter or year ends',
-                    what: isKo
-                        ? '그 기간 수익률이 얼마인지'
-                        : 'what your return was',
+                        ? '결산이 나왔다는 안내'
+                        : 'a note that your returns are ready',
                   ),
                 ],
               ),

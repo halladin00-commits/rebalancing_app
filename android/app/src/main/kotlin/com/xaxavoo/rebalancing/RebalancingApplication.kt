@@ -10,14 +10,21 @@ import java.io.File
 /**
  * 앱 프로세스가 뜰 때 가장 먼저 도는 곳.
  *
- * 하는 일은 [WorkDbHygiene] 하나다. 작업 관리 부품(WorkManager)이 켜지기 **전에** 돌아야
- * 해서 [onCreate]가 아니라 [attachBaseContext]에 둔다. 부품은 ContentProvider 단계에서
- * 켜지는데, 그 단계는 [attachBaseContext] 다음이고 [onCreate]보다 앞이다.
+ * - [WorkDbHygiene]: 작업 관리 부품(WorkManager)이 켜지기 **전에** 돌아야 해서 [onCreate]가
+ *   아니라 [attachBaseContext]에 둔다. 부품은 ContentProvider 단계에서 켜지는데, 그 단계는
+ *   [attachBaseContext] 다음이고 [onCreate]보다 앞이다.
+ * - [MarketCloseAlarm]: 절전 모드에서도 울리는 알람을 다트가 적어 둔 시각대로 다시 건다. 폰을
+ *   껐다 켜면 안드로이드가 알람을 지우므로 프로세스가 뜰 때마다 한다.
  */
 class RebalancingApplication : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         WorkDbHygiene.run(base)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        MarketCloseAlarm.watch(this)
     }
 }
 
