@@ -1,4 +1,4 @@
-# Play Console 스토어 등록정보 (출시 노트는 v1.6.0 · 설명은 다음 판과 같이 붙일 것)
+# Play Console 스토어 등록정보 (v1.6.1 — 출시 노트와 설명을 같은 날 붙입니다)
 
 스토어에 올리는 내용 전부입니다. 한국어·영어 둘 다 여기 있습니다.
 **코드 블록(회색 상자) 안은 그대로 복사해 붙입니다.** 바깥 글은 왜 그렇게
@@ -36,36 +36,32 @@ Play Console 「출시 노트」 칸에 상자째 붙입니다. `<ko-KR>` 같은
 
 ```
 <ko-KR>
-v1.6.0 — 종목을 자산군으로 묶기
+v1.6.1 — 절전 모드에서도 오는 알림
 
 ✨ 새로워진 것
-• 자산군 묶기: 종목을 주식 · 채권처럼 묶어, 묶음의 비중으로 리밸런싱합니다. 포트폴리오 메뉴(⋮)의 「종목 정리 · 묶기」에서 묶습니다
-• 묶음 안 비중과 허용 편차는 묶음마다 따로 정합니다. 묶거나 풀어도 종목의 목표 비중은 그대로입니다
+• 폰이 절전 모드여도 앱을 열지 않고 알림을 받습니다. 조금 늦을 수 있습니다. 업데이트한 뒤 앱을 한 번 열면 적용됩니다
 
 🔧 바뀐 것
-• 결산의 시작 금액을 그 기간 직전 거래일의 종가로 바꿨습니다. 빠져 있던 첫 거래일 등락이 들어가면서 지난 결산의 숫자도 조금 달라집니다
-• 긴 종목 이름은 두 줄로 보여 줍니다
+• 비중에서 뺀 예수금도 계좌 화면의 평가금액에 넣습니다. 첫 화면의 금액과 같아집니다
 
 🐞 고친 것
-• 거래를 적어도 결산이 바로 바뀌지 않던 문제
-• 추가 입금이나 예수금으로 살 때 「더 필요」가 잘못 뜨던 문제
-• 오늘 넣은 종목이 「결산 제외」로 나오던 문제
-• 시세를 못 받아도 시세 시각이 바뀌던 문제
-• 백업을 복원한 뒤에도 전의 「되돌리기」가 남아 있던 문제
+• 종목 검색에서 첫 글자를 치면 키보드가 닫히던 문제
+• 목표 비중의 합이 100%가 아니면 계좌 화면의 평가금액이 「—」로 나오던 문제
+• 결산의 「거래 내역이 하루치뿐입니다」 안내가 상관없는 기간에도 나오던 문제
 </ko-KR>
 <en-US>
-v1.6.0 — Group holdings by asset class
+v1.6.1 — Alerts in battery saver
 
 ✨ New
-• Group holdings (stocks, bonds…) and rebalance by group: open a portfolio, then ⋮ › Organize & group
-• Each group has its own weights and tolerance. Grouping keeps each holding's target
+• Alerts now reach you in battery saver with the app closed, sometimes a little late. Open the app once after updating so it takes effect
 
 🔧 Changed
-• Returns now start from the last close before the period. The first trading day's move used to be left out, so past figures change slightly
+• Cash you keep out of your weights now counts in an account's market value, matching the home screen
 
 🐞 Fixed
-• Returns not updating after a recorded trade
-• "Need more" shown when a deposit or cash covers the buys
+• The keyboard closing after the first letter in stock search
+• Market value showing "—" when target weights don't add up to 100%
+• "Only one day of trades" appearing in unrelated periods
 </en-US>
 ```
 
@@ -73,10 +69,11 @@ v1.6.0 — Group holdings by asset class
   고칠 때는 JSON을 고치고 `python tools/release_notes.py`로 이 상자를 다시 만듭니다.
   상자를 손으로 고치면 `check_listing.py`가 잡습니다.
 - **「바뀐 것」을 빼지 않습니다.** 쓰던 분의 숫자가 어제와 달라지는 변경은 적어 두지 않으면 버그로 읽힙니다.
-- v1.6.0: 「바뀐 것」의 결산 줄은 꼭 남깁니다. 업데이트하면 지난 결산의 숫자가 달라지는 까닭이
-  여기에만 적혀 있습니다(docs/DECISIONS.md 2026-12-26).
-- 영어는 500자에 맞추느라 이름 두 줄과 「고친 것」 셋(결산 제외 · 시세 시각 · 복원 뒤 되돌리기)을 뺐습니다.
-- 업데이트한 분에게는 첫 화면에 「새 기능 · 종목을 자산군으로 묶기」 띠가 한 번 뜹니다.
+- v1.6.1: 「업데이트한 뒤 앱을 한 번 열면 적용됩니다」는 남깁니다. 절전 모드에서 울릴 알람은 앱이
+  한 번 돌아야 걸립니다.
+- v1.6.1: 「바뀐 것」의 예수금 줄은 「비중에 포함」을 끈 예수금이 있는 분에게만 보이는 변화입니다. 그분들은
+  계좌 화면의 평가금액이 어제보다 커져 보이므로 적어 둡니다.
+- 첫 화면의 「새 기능」 띠는 1.6.0의 「종목을 자산군으로 묶기」 그대로입니다. 이미 본 분에게는 다시 안 뜹니다.
 
 ---
 
@@ -216,8 +213,8 @@ v1.6.0 — Group holdings by asset class
   - 「전체 비중이 한눈에」: 계좌를 합친 비중 화면은 없습니다. 합계 금액만 있습니다.
   - 점검일 · 결산 알림에 「비중이 얼마나」 「수익률을」: 두 알림에는 숫자가 없습니다.
   - 「기기 안에만 저장」: 폰의 Google 백업에 함께 들어갈 수 있습니다.
-- **이 설명은 1.6.0 다음 판과 같이 붙입니다** (2026-12-27 사용자 결정). 절전 모드 문장을
-  그 판에 맞춰 두었기 때문에 먼저 붙이면 안 됩니다. 1.6.0은 절전 모드에서 알림이 안 옵니다.
+- **이 설명은 1.6.1과 같이 붙입니다** (2026-12-27 사용자 결정). 「절전 모드일 때는 조금 늦을 수
+  있습니다」는 1.6.1부터 맞는 말입니다. 1.6.0은 절전 모드에서 알림이 안 옵니다.
 
 ## 스크린샷
 
