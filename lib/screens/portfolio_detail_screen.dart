@@ -344,7 +344,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
             // 나머지는 화면이 쓰는 머리글 그대로 — 여기서 따로 그리면
             // 또 어긋난다. 실제로 큰 금액을 딴 식으로 내고 있었다
             // (화면 `rb.total − 추가입금` vs 캡처 `pf.totalValue`).
-            _buildHeaderBody(context, pf, rb, h.hasPnl, h.hasDayChange,
+            _buildHeaderBody(context, pf, h.hasPnl, h.hasDayChange,
                 h.pnl, h.cost, h.dayChange, h.prevValue,
                 forCapture: true),
           ]),
@@ -779,7 +779,6 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
   Widget _buildHeaderBody(
       BuildContext context,
       Portfolio pf,
-      RebalanceResult? rb,
       bool hasPnl,
       bool hasDayChange,
       double totalPnl,
@@ -794,9 +793,12 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
     final pnlColors = context.watch<PnlColorNotifier>();
 
     final bigLabel = l10n.evaluationAmount;
-    final bigValue = rb == null
-        ? '—'
-        : fmtMoney(rb.total - pf.additionalInvestment, pf.currency);
+    // **조정 계산에서 가져오지 않는다.** 그 계산은 목표 비중의 합이 100%가
+    // 아니거나 시세를 못 받은 종목이 하나만 있어도 결과가 없다. 종목을 하나
+    // 지웠을 뿐인데 가진 돈이 「—」로 나왔다. 비중에서 뺀 예수금도 빠졌다.
+    // 접힌 머리글 · 첫 화면의 줄과 같은 식이라 셋이 늘 같다.
+    final known = pf.items.any((i) => i.isCash || i.currentPrice > 0);
+    final bigValue = known ? fmtMoney(pf.totalValue, pf.currency) : '—';
 
     final tiles = <Widget>[
       Expanded(
@@ -977,7 +979,7 @@ class _PortfolioDetailScreenState extends State<PortfolioDetailScreen> {
               },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(0, 2, 0, 16),
-                child: _buildHeaderBody(context, pf, rb, hasPnl, hasDayChange,
+                child: _buildHeaderBody(context, pf, hasPnl, hasDayChange,
                     totalPnl, totalCost, totalDayChange, totalPrevValue),
               ),
             ),

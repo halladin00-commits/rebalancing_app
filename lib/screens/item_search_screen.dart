@@ -219,6 +219,10 @@ class _ItemSearchScreenState extends State<ItemSearchScreen> {
 
   Widget _buildSearchField(BuildContext context) {
     return Padding(
+      // **열쇠를 떼지 않는다.** 바로 위의 캡처 카드는 첫 글자를 치는 순간
+      // 사라진다. 열쇠가 없으면 플러터가 카드가 있던 자리에 입력칸을 새로
+      // 만들어, 첫 글자에 글자판이 닫히고 치던 글자도 이어지지 않는다.
+      key: const ValueKey('stock-search-field'),
       padding: const EdgeInsets.fromLTRB(16, 13, 16, 0),
       child: TextField(
         controller: _ctl,
